@@ -1,7 +1,7 @@
 const CACHE = 'adlogic-v1';
 const ASSETS = [
-  './index.html', './manifest.json', './sw.js',
-  './icon-192.png', './icon-512.png', './mqtt.min.js'
+  '/index.html', '/manifest.json', '/sw.js',
+  '/icon-192.png', '/icon-512.png', '/mqtt.min.js'
 ];
 
 self.addEventListener('install', e => {

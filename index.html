@@ -4,6 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>֍𝔸𝕕𝕃𝕠𝕘𝕚𝕔ℂ𝕠𝕟𝕥𝕣𝕠𝕝</title>
+<link rel="manifest" href="./manifest.json">
+<link rel="apple-touch-icon" href="./icon-192.png">
 <script src="./mqtt.min.js"></script>
 
 <link rel="icon" href="./favicon.ico" type="image/x-icon">
@@ -1697,7 +1699,7 @@ document.getElementById('cfgBtn').addEventListener('click',function(){ cfgShow(!
 cfgStat('подключитесь — настройка недоступна');
 
 if ('serviceWorker' in navigator) {
-  navigator.serviceWorker.register('/sw.js', { scope: '/' })
+  navigator.serviceWorker.register('./sw.js', { scope: '/' })
     .then(reg => console.log('SW зарегистрирован, scope:', reg.scope))
     .catch(err => console.error('Ошибка регистрации:', err));
 }
