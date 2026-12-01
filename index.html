@@ -1,0 +1,1707 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>֍𝔸𝕕𝕃𝕠𝕘𝕚𝕔ℂ𝕠𝕟𝕥𝕣𝕠𝕝</title>
+<script src="./mqtt.min.js"></script>
+
+<link rel="icon" href="./favicon.ico" type="image/x-icon">
+<link rel="apple-touch-icon" href="./apple-touch-icon.png" sizes="180x180">
+
+
+<style>
+
+
+
+
+/*<script src="https://unpkg.com/mqtt@4.3.7/dist/mqtt.min.js"></script>*/
+
+/* ==========================================
+   1. БАЗА
+   ========================================== */
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%}
+body{
+  font-family:system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;
+  background:#eef1f4;
+  color:#222;
+  font-size:16px
+}
+
+/* ==========================================
+   2. ШАПКА
+   ========================================== */
+header{
+  position:sticky;top:0;z-index:10;
+  display:flex;align-items:center;gap:10px;
+  padding:8px 14px;
+  background:#1e3a5f;color:#fff;
+  box-shadow:0 2px 6px rgba(0,0,0,.2)
+}
+#devSel{
+  flex:1;min-width:0;background:transparent;color:#fff;border:none;
+  font-size:19px;font-weight:600;font-family:inherit;
+  appearance:none;-webkit-appearance:none;
+  padding:4px 20px 4px 0;cursor:pointer;outline:none;
+  background-image:url("data:image/svg+xml;charset=utf-8,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8'%3E%3Cpath d='M1 1l5 5 5-5' stroke='%23fff' stroke-width='2' fill='none'/%3E%3C/svg%3E");
+  background-repeat:no-repeat;background-position:right center;
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis
+}
+#devSel option{color:#222;background:#fff}
+body.dark #devSel option{color:#e4e9ef;background:#2e3846}
+
+header button{
+  border:none;border-radius:8px;padding:7px 12px;
+  font-size:14px;font-weight:600;cursor:pointer
+}
+#statBtn{background:rgba(255,255,255,.15);color:#fff;font-size:17px;padding:6px 10px}
+#cfgBtn{background:rgba(255,255,255,.15);color:#fff;font-size:17px;padding:6px 10px}
+#gearBtn{background:rgba(255,255,255,.15);color:#fff;font-size:17px;padding:6px 10px}
+
+/* ==========================================
+   3. ОСНОВНОЙ КОНТЕНТ
+   ========================================== */
+main{max-width:720px;margin:0 auto;padding:10px 10px 28px}
+section{margin-bottom:8px}
+section h2{
+  font-size:14px;font-weight:700;color:#555;
+  text-transform:uppercase;letter-spacing:.5px;
+  margin:0 4px 5px;
+  border-bottom:2px solid #d5dbe2;padding-bottom:4px
+}
+.placeholder{color:#98a2ad;font-style:italic;padding:6px 6px}
+
+.card{
+  background:#fff;border-radius:10px;padding:5px 10px;margin-bottom:3px;
+  box-shadow:0 1px 4px rgba(0,0,0,.08)
+}
+
+.row{display:flex;align-items:center;gap:10px}
+.row+.row{margin-top:7px}
+.name{font-weight:600;font-size:16px;flex:1;word-break:break-word}
+
+.temp{font-size:24px;font-weight:700;color:#1e3a5f;white-space:nowrap}
+.sub{color:#6b7683;font-size:14px}
+
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:7px}
+.chip{
+  font-size:12px;font-weight:600;padding:4px 10px;
+  border-radius:18px;background:#e3e7ec;color:#5a6572
+}
+.chip.on{background:#00ff00;color:#1e6b23}
+.chip.off{background:#fbe4e4;color:#a12626}
+.chip.warn{background:#3a3a52;color:#ffd88a}
+.chip.blue{background:#dce9fb;color:#1d4fa1}
+.chip.act{background:#c62828;color:#fff;font-weight:700}
+.chip.work{background:#3fd94a;color:#fff;font-weight:700}
+.chip.day{background:#fff3c4;color:#8a6d00}
+.chip.night{background:#1c2b4a;color:#cfe0ff}
+.chip.heat{background:#fde0dc;color:#b3261e;font-weight:700}
+.chip.cool{background:#dce9fb;color:#1d4fa1;font-weight:700}
+.chip.click{cursor:pointer;border:2px solid currentColor}
+
+/* ==========================================
+   4. ИНДИКАТОРЫ
+   ========================================== */
+/* овальный индикатор без управления */
+.lamp{
+  width:52px;height:30px;border-radius:15px;flex:none;
+  background:#c3cad2;transition:.2s;
+  box-shadow:inset 0 1px 3px rgba(0,0,0,.18)
+}
+.lamp.on{
+  background:#3fd94a;
+  border:2px solid #14501a;
+  box-shadow:0 0 8px rgba(63,217,74,.85)
+}
+body.dark .lamp.on{
+  background:#2ecc40;
+  border-color:#e65100;
+  box-shadow:0 0 9px rgba(230,81,0,.75)
+}
+
+/* точка подключения */
+#connDot{
+  width:20px;height:20px;border-radius:50%;
+  background:#DC0730;flex:none;
+  box-shadow:0 0 6px rgba(192,57,43,.6)
+}
+#connDot.ok{
+  background:#00ff00;
+  box-shadow:0 0 7px rgba(63,217,74,.85)
+}
+
+/* ==========================================
+   5. ПЕРЕКЛЮЧАТЕЛИ (CHECKBOX → стилизованные)
+   ========================================== */
+
+/* Общий стиль: стандартный «тумблер» 52×30.
+   При checked дорожка становится зелёной (#3fd94a), шарик сдвигается. */
+
+.switch {
+  position: relative;
+  display: inline-block;
+  width: 52px;
+  height: 30px;
+  flex: none;
+  border: 2px solid #05464C;          /* окантовка */
+  border-radius: 30px;             /* скругление под «таблетку» */
+  box-sizing: border-box;          /* чтобы border не увеличивал размер */
+}
+
+.switch input{opacity:0;width:0;height:0} /* прячем системный чекбокс */
+.sld{
+  position:absolute;inset:0;
+  background:#c3cad2; /* цвет «выключено» */
+  border-radius:15px;
+  transition:.2s;
+  cursor:pointer
+}
+.sld:before{
+  content:'';
+  position:absolute;
+  width:24px;height:24px;
+  border-radius:50%;
+  background:#fff;
+  top:1px;left:2px;
+  transition:.8s;
+  box-shadow:0 1px 3px rgba(0,0,0,.35)
+}
+.switch input:checked + .sld{background:#3fd94a}
+.switch input:checked + .sld:before{transform:translateX(22px)}
+
+/* Уменьшенная версия (например, для переключения темы). */
+.switch.sm{
+  width:40px;height:24px
+}
+.switch.sm .sld{border-radius:12px}
+.switch.sm .sld:before{width:18px;height:18px}
+.switch.sm input:checked + .sld:before{transform:translateX(16px)}
+
+
+/* ==========================================
+   6. «ОХЛАЖДЕНИЕ / НАГРЕВ» — особый переключатель
+   ========================================== */
+/* Если к <label> добавится класс switch-mod,
+   получаем синий (выкл) → красный (вкл). */
+.switch-mod .sld {
+  background: #81d4fa;   /* светло-синий = выключено */
+  border: 1px solid #64b5f6;
+  transition: .25s;
+}
+.switch-mod input:checked + .sld {
+  background: #ff1744;   /* ярко-красный = включено */
+  border-color: #ff1744;
+}
+body.dark .switch-mod .sld {
+  background: #90caf9;
+  border-color: #64b5f6;
+}
+body.dark .switch-mod input:checked + .sld {
+  background: #ff5252;
+  border-color: #ff5252;
+}
+
+/* ==========================================
+   7. ЖУРНАЛ И АВАРИЙНЫЕ СООБЩЕНИЯ
+   ========================================== */
+#secAlert{
+  background:#fff;color:#a12626;border:1px solid #f0d4d0;
+  font:13px/1.5 ui-monospace,Consolas,monospace;
+  border-radius:8px;padding:10px;
+  max-height:170px;overflow-y:auto;
+  white-space:pre-wrap;word-break:break-all
+}
+.ctrls{margin-top:9px;padding-top:8px;border-top:1px solid #eceff3}
+.hidden{display:none!important}
+
+/* ==========================================
+   8. ПОЛЗУНКИ (range)
+   ========================================== */
+/* Старые общие строки со слайдерами. */
+.slrow{
+  display:flex;align-items:center;gap:10px;margin-top:8px
+}
+.slrow .sub{flex:none}
+
+/* Глобально для всех <input type="range">.
+   accent-color окрашивает системный трек. Высота — для удобства на телефоне. */
+input[type=range]{
+  flex:1;
+  accent-color:#5e3a5f;
+  height:26px
+}
+
+/* ==========================================
+   9. КНОПКИ
+   ========================================== */
+.btn{
+  border:none;border-radius:8px;padding:8px 14px;
+  font-size:14px;font-weight:600;cursor:pointer;
+  background:#e2e7ee;color:#1e3a5f
+}
+.btn:active{filter:brightness(.9)}
+.btn.primary{background:#1e3a5f;color:#fff}
+.btn.danger{background:#c0392b;color:#fff}
+.btn.sm{display:inline-block;width:auto;padding:6px 12px;font-size:13px}
+.row .btn{margin-left:auto}
+
+/* ==========================================
+   10. ТОСТ-УВЕДОМЛЕНИЯ
+   ========================================== */
+#toast{
+  position:fixed;left:50%;transform:translateX(-50%);top:56px;z-index:60;
+  padding:9px 16px;border-radius:10px;color:#fff;font-weight:600;font-size:14px;
+  max-width:90vw;box-shadow:0 4px 14px rgba(0,0,0,.35);
+  opacity:0;transition:opacity .25s;pointer-events:none
+}
+#toast.show{opacity:1}
+
+/* ==========================================
+   11. СТАТУС КОНТРОЛЛЕРА
+   ========================================== */
+#devStatus{
+  max-width:720px;margin:8px auto -2px;padding:8px 14px;border-radius:10px;
+  font-weight:600;font-size:14px;
+  background:#eef3f8;color:#1e3a5f;border:1px solid #d7e2ec
+}
+#devStatus.stok{background:#e6f4ea;color:#1e6b34;border-color:#bfe3c8}
+#devStatus.stwarn{background:#fff7e0;color:#7a5b00;border-color:#f0dc9a}
+#devStatus.sterr{background:#fdecea;color:#b3261e;border-color:#f6c8c4}
+
+body.dark #devStatus{background:#1c2733;color:#cfe3f5;border-color:#2d3f52}
+body.dark #devStatus.stok{background:#17301f;color:#8fe3a8;border-color:#255c34}
+body.dark #devStatus.stwarn{background:#332a12;color:#ffd66b;border-color:#5c4c1c}
+body.dark #devStatus.sterr{background:#37181c;color:#ff9d93;border-color:#5f2727}
+
+/* ==========================================
+   12. МЕНЮ НАСТРОЕК (отдельная вкладка)
+   ========================================== */
+#settings{
+  display:none;max-width:720px;margin:8px auto;
+  background:#fff;border-radius:10px;padding:12px;
+  box-shadow:0 1px 4px rgba(0,0,0,.08)
+}
+#settings.open{display:block}
+
+/* ==========================================
+   17. Заголовки Окна настроек
+   ========================================== */
+#settings h3 {font-size: 14px;margin: 9px 0 6px;color: #14325f;}          /* тёмно-синий, светлая тема */
+body.dark #settings h3 {color: #e8eef8;}          /* белый, тёмная тема */
+
+#settings h3:first-child{margin-top:0}
+
+.frow{display:flex;align-items:center;gap:8px;margin-bottom:6px}
+.frow label{flex:none;width:118px;color:#5a6572;font-size:14px} /* если надо шире/уже — меняй 118px */
+.frow input{flex:1;min-width:0;border:1px solid #c9d1da;border-radius:7px;padding:6px 9px;font-size:14px}
+
+.btnrow{display:flex;gap:8px;margin:8px 0}
+
+#locip{color:#1e3a5f;font-weight:600;word-break:break-all}
+
+#log{
+  background:#fff;color:#22313f;border:1px solid #dfe5ec;
+  font:12px/1.5 ui-monospace,Consolas,monospace;
+  border-radius:8px;padding:8px;
+  max-height:170px;overflow-y:auto;
+  white-space:pre-wrap;word-break:break-all
+}
+
+/* ==========================================
+   13. ТЁМНАЯ ТЕМА (body.dark)
+   ========================================== */
+body.dark{background:#151a21;color:#e4e9ef}
+body.dark .card{background:#222a35;box-shadow:0 1px 4px rgba(0,0,0,.4)}
+body.dark section h2{color:#aab6c4;border-color:#39434f}
+body.dark .placeholder{color:#6b7683}
+body.dark .temp{color:#cfd8e3}
+body.dark .sub{color:#9aa7b5}
+body.dark .chip{background:#2e3846;color:#aab6c4}
+body.dark .chip.act{background:#e53935;color:#fff}
+body.dark .chip.work{background:#2e9e3a;color:#fff}
+body.dark .chip.heat{background:#31262a;color:#cf9d96}
+body.dark .chip.cool{background:#202b3c;color:#93aecf}
+body.dark .chip.on{background:#1f3a24;color:#7bd38a}
+body.dark .chip.off{background:#4a1f1f;color:#ff8a80}
+body.dark .chip.day{background:#3a3210;color:#ffd54f}
+body.dark .chip.heat{background:#4a1f1f;color:#ff8a80}
+body.dark .chip.cool{background:#1a2c4a;color:#8ab4f8}
+body.dark .btn{background:#2e3846;color:#cfe0ff}
+body.dark .btn.primary{background:#2e5a8f;color:#fff}
+body.dark #settings{background:#222a35}
+body.dark .frow input{background:#1a212b;color:#e4e9ef;border-color:#39434f}
+body.dark .frow label{color:#9aa7b5}
+body.dark #locip{color:#8ab4f8}
+body.dark .slval{color:#c9d2dc}
+body.dark #connDot.ok{background:#2ecc40;box-shadow:0 0 7px rgba(46,204,64,.85)}
+
+/* дополнительные цвета для особого переключателя */
+body.dark .switch-mod .sld { background: #90caf9; border-color: #64b5f6 }
+body.dark .switch-mod input:checked + .sld { background: #ff5252; border-color: #ff5252 }
+
+/* ==========================================
+   14. КОНФИГУРАТОР
+   ========================================== */
+#cfgSec .card{padding:5px 10px}
+.cfgtabs{display:flex;gap:8px;margin:10px 0 4px}
+.cfgtab.active{background:#1e3a5f;color:#fff}
+body.dark .cfgtab.active{background:#2e5a8f;color:#fff}
+
+.cfgels{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0 2px}
+
+.cfgel{
+  width:40px;height:40px;border-radius:50%;
+  border:2px solid #c9d1da;background:#e2e7ee;
+  color:#1e3a5f;font-weight:700;font-size:15px;
+  cursor:pointer;flex:none
+}
+.cfgel.active{background:#1e3a5f;color:#fff;border-color:#1e3a5f}
+body.dark .cfgel{background:#2e3846;color:#cfe0ff;border-color:#4a5563}
+body.dark .cfgel.active{background:#2e5a8f;color:#fff;border-color:#5b87c0}
+
+/* ==========================================
+   15. СТРОКИ КОНФИГУРАТОРА (.cfgrow)
+   ========================================== */
+.cfgrow{
+  display:flex;
+  align-items:center;
+  gap: 6px;          /* компромисс: не слишком плотно, но влезает на телефон */
+  margin-top: 8px;
+  flex-wrap: nowrap; /* не переносить на новую строку */
+  font-size: 13px
+}
+
+/* Подпись в строке конфигуратора.
+   Если на телефоне всё ещё не влезает — уменьши 150px или сделай label flex:1 с word-break. */
+.cfgrow>label{flex:none;width:150px;color:#5a6572;font-size:14px}
+body.dark .cfgrow>label{color:#9aa7b5}
+
+/* Поля: select, text, time.
+   flex:1 означает «занимать оставшееся место». */
+.cfgrow select,
+.cfgrow input[type=text],
+.cfgrow input[type=time]{
+  flex:1;min-width:120px;
+  border:1px solid #c9d1da;border-radius:7px;padding:6px 9px;
+  font-size:14px;background:#fff;color:#222;font-family:inherit
+}
+body.dark .cfgrow select,
+body.dark .cfgrow input[type=text],
+body.dark .cfgrow input[type=time]{
+  background:#1a212b;
+  color:#e4e9ef;
+  border-color:#39434f
+}
+/* жирный текст отображения тем-ры в конфигураторе */
+.cfgtemp{
+  font-size: 21px;
+  font-weight: 800;   /* или 900 — будет заметно жирнее */
+  color: #1e3a5f;
+}
+body.dark .cfgtemp{color:#f5e6c8;}
+
+/* Значение рядом со слайдером.
+   flex-shrink:1 означает: «сжимайся раньше, чем слайдер». */
+.slval{
+  flex-shrink: 1;
+  white-space: nowrap
+}
+
+/* Конкретно для строк конфигуратора со слайдерами.
+   flex: 1 1 110px = «тянуться, но не меньше 110px». */
+.cfgrow input[type=range]{
+  flex: 1 1 110px;
+  height: 24px;
+  accent-color: #1e3a5f
+}
+
+.cfgpair{flex-wrap:nowrap;gap:6px}
+.cfgpair .cplab{white-space:nowrap;font-size:13px;width:auto;flex:none}
+.cfgpair input[type=time]{flex:1 1 88px;min-width:56px;padding:5px 6px}
+
+/* ==========================================
+   16. ДОПОЛНИТЕЛЬНЫЕ МЕЛОЧИ
+   ========================================== */
+header button.hdract{
+  background:rgba(255,193,7,.30);
+  border-color:#f5b942;color:#5a4200
+}
+body.dark header button.hdract{
+  background:rgba(255,193,7,.25);
+  border-color:#f5b942;color:#ffd54f
+}
+
+@media (max-width: 480px){
+  /* Телефон: уменьшаем шрифт и отступы в конфигураторе */
+  .cfgrow{gap: 2px; font-size: 14px}
+
+  /* На телефоне слайдер должен быть чуть длиннее, иначе текст вообще не помещается */
+  .cfgrow input[type=range]{flex: 1 1 115px; height: 24px; accent-color: #1e3a5f}
+
+  .slval{font-size: 14px; flex-shrink: 1}
+}
+
+.btnrow.right{justify-content:flex-end}
+
+/* цвет шрифта уставки в окне мониторинга */
+   .setp{font-size:13px;font-weight:600;line-height:1.25;white-space:nowrap;margin-left:auto;align-self:center}
+  .setp.heat{color:#d32f2f}
+  .setp.cool{color:#0288d1}
+  body.dark #log{background:#141a22;color:#c9e3ff;border-color:#2e3846}
+  body.dark #secAlert{background:#141a22;color:#ffb4a9;border-color:#2e3846}
+  body.dark #connDot.ok{background:#2ecc40;box-shadow:0 0 7px rgba(46,204,64,.85)}
+  body.dark .setp.heat{color:#ff6b6b}
+  body.dark .setp.cool{color:#6fd3ff}
+
+.temp.flash { color: #ff3b30 !important; }
+body.dark .temp.flash { color: #ff3b30 !important; }
+
+*footer, [class*="htmlkin"], [id$="banner"] { display: none !important; }*
+</style>
+
+</head>
+<body>
+<header>
+  <span id="connDot"></span>
+  <select id="devSel"></select>
+  <button id="statBtn" title="Обновить данные">&#128260;</button>
+  <button id="cfgBtn" title="Настройка контроллера">&#128736;&#65039;</button>
+  <button id="gearBtn" title="Настройки">&#9881;&#65039;</button>
+</header>
+
+<div id="toast"></div>
+<div id="devStatus" class="stoff">Контроллер: нет связи</div>
+
+<div id="settings">
+  <h3>Ѻ Настройка связи с (MQTT)</h3>
+  <div class="frow"><label>Брокер</label><input id="host"></div>
+  <div class="frow"><label>WebSocket-порт</label><input id="port" inputmode="numeric"></div>
+  <div class="frow"><label>Логин</label><input id="user"></div>
+  <div class="frow"><label>Пароль</label><input id="pass" type="password"></div>
+  <div class="frow"><label>Префикс</label><input id="prefix" placeholder="ALC"></div>
+  <div class="btnrow">
+    <button class="btn primary" id="connBtn">✅ Подключение</button>
+    <button class="btn" id="discBtn">❎ Отключить</button>
+  </div>
+  <div class="frow"><label>IP контроллера в локальной сети</label><span id="locip">—</span></div>
+  <h3>⫘ Сохранённые контроллеры</h3>
+  <div id="ctrlList"></div>
+  <div class="btnrow"><button class="btn sm" id="addCtrlBtn">🆕 добавить контроллер</button></div>
+  <h3>Интерфейс</h3>
+  <div class="frow"><label>☽ Тёмная тема</label><label class="switch sm"><input id="darkSw" type="checkbox"><span class="sld"></span></label></div>
+  <h3>📄 Журнал MQTT</h3>
+  <div id="log"></div>
+  <div class="btnrow"><button class="btn sm" id="clearLogBtn">✖ Очистить журнал</button></div>
+  <div class="btnrow right"><button class="btn sm" id="setCloseBtn">&#10005; Закрыть</button></div>
+</div>
+
+<main>
+  <section><h2>🌡 Датчики температуры</h2><div id="secT"><span class="placeholder">🌡 ДАТЧИКИ НЕ ПОДКЛЮЧЕНЫ.</span></div></section>
+  <section><h2>⎆ Входы</h2><div id="secI"><span class="placeholder">⎆ ожидание данных…</span></div></section>
+  <section><h2>₪ Выходы</h2><div id="secO"><span class="placeholder">₪ ожидание данных…</span></div></section>
+  <section id="alertSec" class="hidden"><h2>⚠ Извещения</h2><div id="secAlert"></div><div class="btnrow"><button class="btn sm" id="clearAlertBtn">✖ Очистить</button></div></section>
+
+  <section id="cfgSec" class="hidden"><h2>🛠 Настройка контроллера</h2>
+    <div class="card">
+      <div class="row"><span class="sub" id="cfgStat">нет подключения — настройки недоступны</span></div>
+      <div class="cfgtabs">
+        <button class="btn sm cfgtab" data-t="I">⎆ Входы</button>
+        <button class="btn sm cfgtab" data-t="T">🌡 Датчики</button>
+        <button class="btn sm cfgtab" data-t="O">₪ Выходы</button>
+      </div>
+      <div id="cfgEls" class="cfgels"></div>
+      <div id="cfgCard"></div>
+      <div class="btnrow right"><button class="btn sm" id="cfgCloseBtn">&#10005; Закрыть</button></div>
+    </div>
+  </section>
+</main>
+
+<script>
+'use strict';
+var LS='adl_';
+var client=null, connected=false, subscribed='', connecting = false;
+var S={pfx:null, dev:{name:'ADLogic', ip:''}, T:{}, I:{}, O:{}, alerts:[], lastRx:0, statReq:0};
+
+function fmtAgo(ts){
+  if(!ts) return '- неизвестно';
+  var m = Math.max(0, Math.round((Date.now()-ts)/60000));
+  var d = Math.floor(m/1440);
+  var h = Math.floor((m%1440)/60);
+  var mm = m%60;
+  if(d) return d+' дн. '+h+' ч. '+mm+' мин. назад';
+  if(h) return h+' ч. '+mm+' мин. назад';
+  return mm+' мин. назад';
+}
+
+function getSet(){
+  return {
+    host: localStorage.getItem(LS+'host') || 'm9.wqtt.ru',
+    port: localStorage.getItem(LS+'port') || '18527',
+    user: localStorage.getItem(LS+'user') || 'u_ALCuser',
+    pass: localStorage.getItem(LS+'pass') || 'u_ALCuser',
+    prefix: (function(){ var v = localStorage.getItem(LS+'prefix'); return (v === null || v.trim() === '') ? 'ALC' : v.trim(); })()
+  };
+}
+
+function loadForm(){
+  var s=getSet();
+  document.getElementById('host').value=s.host;
+  document.getElementById('port').value=s.port;
+  document.getElementById('user').value=s.user;
+  document.getElementById('pass').value=s.pass;
+  document.getElementById('prefix').value=s.prefix;
+}
+function saveForm(){
+  localStorage.setItem(LS+'host',document.getElementById('host').value.trim());
+  localStorage.setItem(LS+'port',document.getElementById('port').value.trim());
+  localStorage.setItem(LS+'user',document.getElementById('user').value.trim());
+  localStorage.setItem(LS+'pass',document.getElementById('pass').value);
+  localStorage.setItem(LS+'prefix',document.getElementById('prefix').value.trim());
+}
+
+/* ---------- список контроллеров ---------- */																 
+var CTRLLS=LS+'ctrls';
+function getCtrls(){ try{ return JSON.parse(localStorage.getItem(CTRLLS)||'{}')||{}; }catch(e){ return {}; } }
+function saveCtrls(o){ localStorage.setItem(CTRLLS,JSON.stringify(o)); }
+
+function saveCtrl(){
+  var pfx = S.pfx;
+  if(!pfx) return;
+  var s = getSet();
+  var c = getCtrls();
+  var name = S.dev.name || (c[pfx] && c[pfx].name) || pfx;
+  c[pfx] = {name: name, host: s.host, port: s.port, user: s.user, pass: s.pass};
+  saveCtrls(c);
+  renderCtrls();
+}
+
+document.getElementById('addCtrlBtn').addEventListener('click', function(){
+  var pfx = document.getElementById('prefix').value.trim();
+  if(!pfx) { log('❌ Введите префикс'); return; }
+
+  var c = getCtrls();
+  if(c[pfx]) { log('❌ Такой префикс уже есть'); return; }
+
+  saveForm();
+
+  var s = getSet();
+  c[pfx] = { name: pfx, host: s.host, port: s.port, user: s.user, pass: s.pass };
+  saveCtrls(c);
+  renderCtrls();
+  document.getElementById('prefix').value = '';
+
+  log('✅ Добавлен: ' + pfx);
+  selectCtrl(pfx);   // ← выбираем и подключаемся
+});
+
+
+function renderCtrlList(){
+  var box=document.getElementById('ctrlList'); if(!box) return;
+  var c=getCtrls(); box.innerHTML='';
+  var keys=Object.keys(c).sort(function(a,b){ return ((c[a]&&c[a].name)||a).localeCompare((c[b]&&c[b].name)||b); });
+  if(!keys.length){ var e=document.createElement('div'); e.className='ctlrow muted'; e.textContent='\u043f\u043e\u043a\u0430 \u043d\u0435\u0442 \u0441\u043e\u0445\u0440\u0430\u043d\u0451\u043d\u043d\u044b\u0445 \u043a\u043e\u043d\u0442\u0440\u043e\u043b\u043b\u0435\u0440\u043e\u0432'; box.appendChild(e); return; }
+  keys.forEach(function(p){
+    var row=document.createElement('div'); row.className='ctlrow';
+    var nm=(c[p]&&c[p].name&&c[p].name!==p)?(c[p].name+' ('+p+')'):p;
+    var lab=document.createElement('span'); lab.className='ctlname'; lab.textContent=nm;
+    var del=document.createElement('button'); del.className='delbtn'; del.textContent='\u2715'; del.title='\u0423\u0434\u0430\u043b\u0438\u0442\u044c \u0438\u0437 \u0441\u043f\u0438\u0441\u043a\u0430';
+    del.addEventListener('click',function(){
+      if(confirm('\u0423\u0434\u0430\u043b\u0438\u0442\u044c \u00ab'+nm+'\u00bb \u0438\u0437 \u0441\u043f\u0438\u0441\u043a\u0430 \u043a\u043e\u043d\u0442\u0440\u043e\u043b\u043b\u0435\u0440\u043e\u0432?')) delCtrl(p);
+    });
+    row.appendChild(lab); row.appendChild(del); box.appendChild(row);
+  });
+}
+function delCtrl(p){
+  var c=getCtrls(); delete c[p]; saveCtrls(c);
+  renderCtrls();
+  log('\u2716 \u043a\u043e\u043d\u0442\u0440\u043e\u043b\u043b\u0435\u0440 \u00ab'+p+'\u00bb \u0443\u0434\u0430\u043b\u0451\u043d \u0438\u0437 \u0441\u043f\u0438\u0441\u043a\u0430');
+}
+function renderCtrls(){
+  var sel = document.getElementById('devSel');
+  var c = getCtrls();
+  var cur = S.pfx;
+  var seen = {};
+
+  sel.innerHTML = '';
+
+  function addOpt(v, t){
+    var op = document.createElement('option');
+    op.value = v;
+    op.textContent = t;
+    sel.appendChild(op);
+  }
+
+  if(cur && c[cur]){               // ← было просто if(cur)
+    addOpt(cur, (c[cur] && c[cur].name) || cur);
+    seen[cur] = 1;
+  }
+
+  Object.keys(c).sort(function(a, b){
+    return ((c[a] && c[a].name) || a).localeCompare((c[b] && c[b].name) || b);
+  }).forEach(function(p){
+    if(!seen[p]) addOpt(p, (c[p] && c[p].name) || p);
+  });
+
+  if(cur && c[cur]){
+    sel.value = cur;
+  } else {
+    sel.value = '';
+  }
+  renderCtrlList();
+}
+
+
+
+function clearUI(){
+  S.T={}; S.I={}; S.O={}; S.alerts=[]; S.lastRx=0; S.pfx=null;
+  if(window.cfgReset) cfgReset();
+  ['secT','secI','secO'].forEach(function(id){
+    document.getElementById(id).innerHTML='<span class="placeholder">НЕ ПОДКЛЮЧЕНЫ...</span>';
+  });
+  document.getElementById('alertSec').classList.add('hidden');
+  if(S.dev) S.dev.ip = '';
+  document.getElementById('locip').textContent = '—';
+  document.title = 'ADLogicCtrl';
+  renderCtrls();
+}
+
+function selectCtrl(pfx){
+  var c = getCtrls();
+  if(!pfx || !c[pfx] || S.pfx === pfx) return;
+
+  saveCtrl();                    // сохраняем предыдущий контроллер
+  S.pfx = pfx;                   // запоминаем новый
+  S.dev = {name: null, ip: ''};  // сбрасываем «чужое» имя
+
+  var s = c[pfx];                // ← добавить
+
+  localStorage.setItem(LS+'host', s.host);
+  localStorage.setItem(LS+'port', s.port);
+  localStorage.setItem(LS+'user', s.user);
+  localStorage.setItem(LS+'pass', s.pass);
+  localStorage.setItem(LS+'prefix', pfx);
+
+  document.getElementById('host').value = s.host;
+  document.getElementById('port').value = s.port;
+  document.getElementById('user').value = s.user;
+  document.getElementById('pass').value = s.pass;
+  document.getElementById('prefix').value = pfx;
+
+  document.getElementById('settings').classList.remove('open');
+  document.getElementById('log').textContent = '';
+  S.lastRx = 0;
+  clearUI();
+  updDevStatus();
+
+  S.pfx = pfx;                   // на случай, если clearUI() сбросил S.pfx
+  renderCtrls();
+  document.getElementById('devSel').value = pfx;
+
+  log('← контроллер: ' + pfx);
+  connect();
+  cfgReset();
+}
+
+
+
+/* ---------- журнал ---------- */										
+function log(line){
+  var d=new Date();
+  var t=('0'+d.getHours()).slice(-2)+':'+('0'+d.getMinutes()).slice(-2)+':'+('0'+d.getSeconds()).slice(-2);
+  var box=document.getElementById('log');
+  box.appendChild(document.createTextNode('['+t+'] '+line+'\n'));
+  while(box.childNodes.length>400) box.removeChild(box.firstChild);
+  box.scrollTop=box.scrollHeight;
+}
+
+/* ---------- отправка ---------- */											
+function pub(key,val){
+  if(!client||!connected){ log('\u2716 не подключено — команда не отправлена'); return; }
+  var t=S.pfx+'/set/'+key;
+  client.publish(t, String(val));
+  log('\u2192 '+t+' = '+val);
+  if(key==='Stat') S.statReq=Date.now();
+}
+
+function toast(msg,color){
+  var el=document.getElementById('toast');
+  el.textContent=msg; el.style.background=color||'#3fd94a';
+  el.classList.add('show');
+  clearTimeout(toast._t);
+  toast._t=setTimeout(function(){ el.classList.remove('show'); },3000);
+}
+ 
+function updDevStatus(){
+  var dot = document.getElementById('connDot');
+  if(dot){ if(connected) dot.classList.add('ok'); else dot.classList.remove('ok'); }
+
+  var el = document.getElementById('devStatus');
+  if(!el) return;
+
+  var now = Date.now();
+  var nm = (S.dev && S.dev.name) ? S.dev.name : 'ADLogicCtrl';
+  var pfx = S.pfx ? ' [' + S.pfx + '] ' : '';
+
+  if(!connected){
+    el.className = 'sterr';
+    el.textContent = 'Связь с сервером прервана';
+    return;
+  }
+
+  var age = now - S.lastRx;
+  if(S.lastRx && age < 60000){
+    el.className = 'stok';
+    el.textContent = '«' + nm + '»' + pfx + '- в онлайне';
+    return;
+  }
+
+  if(S.statReq && (now - S.statReq) <= 5000){
+    el.className = 'sterr';
+    el.textContent = 'Ошибка! Контроллер недоступен.';
+    return;
+  }
+
+  el.className = 'stwarn';
+  el.textContent = '«' + nm + '»' + pfx + ' - был в онлайне ' + fmtAgo(S.lastRx);
+}
+
+var heartbeatTimer = null;
+function startHeartbeat() {
+  if (heartbeatTimer) clearTimeout(heartbeatTimer);
+  heartbeatTimer = setTimeout(function () {
+    log('Контроллер молчит → запрос Ping Online?');
+    pub('Online', '1');
+    startHeartbeat(); // если всё ещё молчит — запускаем цикл заново
+  }, 120000);
+}
+
+function resetHeartbeat() {
+  stopHeartbeat();
+  startHeartbeat();
+}
+function stopHeartbeat() {
+  if (heartbeatTimer) {
+    clearTimeout(heartbeatTimer);
+    heartbeatTimer = null;
+  }
+}
+ 
+function subscribe(){
+ // log('→ subscribe: S.pfx =', S.pfx, '| subscribed =', subscribed);
+  if(!client) return;
+  if(!S.pfx) { log('→ нет префикса — подписка пропущена'); return; }
+  var want = S.pfx + '/sent/#';
+  if(want === subscribed) return;
+  log('✓ Подключен');
+  subscribed = want;
+  client.subscribe(want, {qos:0}, function(err){
+    if(err){
+      subscribed = '';
+      log('✖ ошибка подписки: ' + err.message);
+      return;
+    }
+    log('✓ подписка: ' + want);
+    if(S.pfx) pub('Stat', 0);
+  });
+}
+
+function connect(){
+  if(connecting) return;
+  connecting = true;
+  saveForm();
+
+  if(typeof mqtt === 'undefined'){connecting = false;log('✖ библиотека mqtt.js не загрузилась');return;}
+  var s = getSet();if(!s.host || !s.port){connecting = false;log('✖ укажите брокер и порт');return;}
+ var pfx = document.getElementById('prefix').value.trim();if(pfx) S.pfx = pfx;log('→ connect: S.pfx =', S.pfx);
+
+  if(client){
+    try{ client.disconnect(); } catch(e){}
+    client.removeAllListeners('message');
+    client = null;
+    connected = false;
+    subscribed = '';
+  }
+
+  var url = 'wss://' + s.host + ':' + s.port + '/mqtt';log('Подключение к ' + url + ' …');
+
+  client = mqtt.connect(url, {
+    username: s.user, password: s.pass, keepalive: 30,
+    reconnectPeriod: 3000, connectTimeout: 10000,
+    clientId: 'AlcClt_' + Math.random().toString(16).slice(2, 10)
+  });
+
+var timeout = setTimeout(function(){connecting = false;log('✖ Таймаут: брокер не отвечает. Проверь адрес и порт.');}, 10000);
+
+client.on('connect', function(){
+  clearTimeout(timeout);
+  connecting = false;
+  connected = true;
+  log('✅ Подключено');
+  subscribe();
+  startHeartbeat(); // ← запрос Ping каждую минуту
+});
+
+client.on('error', function(e){
+  clearTimeout(timeout);
+  connecting = false;
+  log('✖ Ошибка: ' + (e.message || e));
+});
+
+
+  client.on('close', function(){
+    connected = false;
+   log('✖ Соединение закрыто');
+   updDevStatus();
+  });
+
+  client.on('message', function(topic, payload){
+    onMsg(topic, payload);
+    cfgMsg(topic, payload);
+	resetHeartbeat(); // ← сбросить запрос Ping на сл. минуту, потому что контроллер ответил
+  });
+}
+var heartbeatTimer = null;
+function startHeartbeat() {
+  if (heartbeatTimer) clearTimeout(heartbeatTimer);
+  heartbeatTimer = setTimeout(function () {
+    console.log('Контроллер молчит → запрос Ping Online?');
+    pub('Online', '1');
+    startHeartbeat(); // если всё ещё молчит — запускаем цикл заново
+  }, 60000);
+}
+function resetHeartbeat() {
+  stopHeartbeat();
+  startHeartbeat();
+}
+function stopHeartbeat() {
+  if (heartbeatTimer) {
+    clearTimeout(heartbeatTimer);
+    heartbeatTimer = null;
+  }
+}
+function disconnect(){
+  if(client){ try{ client.end(true); } catch(e){} }
+  client = null; connected = false; subscribed = '';
+  S.statReq = 0;
+  S.pfx = null;
+  connecting = false;               // ← добавить
+  if(window.cfgReset) cfgReset();
+  document.getElementById('connDot').classList.remove('ok');
+  log('— отключено по команде');
+  document.getElementById('connBtn').textContent = 'Подключить';
+  updDevStatus();
+}
+
+/* ---------- приём сообщений ---------- */														 
+function onMsg(topic,payload){
+  var msg=String(payload).trim();
+  log('\u2190 '+topic+' = '+msg);
+  S.lastRx=Date.now();
+  updDevStatus();
+  var sb=document.getElementById('statBtn');
+  if(sb) sb.classList.remove('hdract');
+var i = topic.indexOf('/sent/');
+  if(i < 0) return;
+  var pfxIn = topic.slice(0, i), key = topic.slice(i + 6);
+  if(pfxIn !== S.pfx) return;
+  handle(key, msg);
+}
+
+
+
+
+
+
+function num(v){ var n=parseFloat(v); return isNaN(n)?0:n; }
+
+function handle(key,msg){
+  var m;
+ // if(key==='Online'){ pub('Stat',0); return; }
+if(key==='DevName'){
+  S.dev.name = msg; // только то, что прислал контроллер
+  document.title = S.dev.name || S.pfx;
+  saveCtrl();
+  return;
+}
+  if(key==='LocIP'){ S.dev.ip=msg; document.getElementById('locip').textContent=msg||'—'; return; }
+  if(key==='AlertMsg'){
+    S.alerts.unshift({t:new Date(), msg:msg});
+    if(S.alerts.length>50) S.alerts.pop();
+    renderAlerts();
+    return;
+  }
+  
+  if(m=key.match(/^(TempT|ActT|EnaT|ModeT|NtEn|NtEnaT|NtCurEnT|CtrlDyT|CtrlNtT|CtrlT|NmT|RemT|ConfT)(\d+)$/)){
+    var n=+m[2], k=m[1], t=ensureT(n);
+    if(k==='NmT') t.name=msg;
+    else if(k==='RemT') t.rem=(msg==='1');
+   
+else if(k==='TempT'){
+  t.temp=num(msg);
+  var span=t.r&&t.r.temp;
+  if(span){
+    span.textContent=t.temp;
+    var old=span.style.color;
+    span.style.color='#ff476c';
+    clearTimeout(span.ft);
+    span.ft=setTimeout(function(){span.style.color=old;},500);
+  }
+}
+   else if(k==='ActT') t.act=(msg==='1');
+   else if(k==='EnaT') t.ena=(msg==='1');
+   else if(k==='ModeT') t.mode=(msg==='1');
+   else if(k==='NtEn' || k==='NtEnaT') t.ntEna=(msg==='1');
+   else if(k==='NtCurEnT') t.ntCur=(msg==='1');
+   else if(k==='CtrlT'){
+      var v=num(msg); t.ctrl=v;
+      if(t.sent!==undefined){
+        if(v===t.sent) toast('\u2713 Уставка подтверждена: '+(t.name||('Датчик '+n))+' = '+v+' \u00B0C','#3fd94a');
+        else toast('\u26A0 Контроллер применил '+v+' \u00B0C (запрашивали '+t.sent+' \u00B0C)','#c0392b');
+        t.sent=undefined;
+      }
+    }
+    else if(k==='CtrlDyT') t.ctrlDy=num(msg);
+    else if(k==='CtrlNtT') t.ctrlNt=num(msg);
+    updT(n);
+    return;
+  }
+  if(m=key.match(/^(Inp|NmInp|RemInp|ModeInp|DlonInp)(\d+)$/)){
+    var n2=+m[2], k2=m[1], ii=ensureI(n2);
+    if(k2==='NmInp') ii.name=msg;
+    else if(k2==='RemInp') ii.rem=(msg==='1');
+    else if(k2==='Inp') ii.val=(msg==='1');
+    else if(k2==='ModeInp') ii.mode=num(msg);
+    else if(k2==='DlonInp') ii.dlon=num(msg);
+    updI(n2);
+    return;
+  }
+  if(m=key.match(/^(Out|NmOut|RemOut|DloffOut)(\d+)$/)){
+    var n3=+m[2], k3=m[1], o=ensureO(n3);
+    if(k3==='NmOut') o.name=msg;
+    else if(k3==='RemOut') o.rem=(msg==='1');
+    else if(k3==='Out') o.val=(msg==='1');
+    else if(k3==='DloffOut') o.dloff=num(msg);
+    updO(n3);
+    return;
+  }
+}
+
+/* ---------- вставка карточки по номеру ---------- */									   
+function insertSorted(container,card,n,map){
+  var ph=container.querySelector('.placeholder');
+  if(ph) ph.remove();
+  for(var k in map){
+    if(+k>n){ container.insertBefore(card, map[k].ref); return; }
+  }
+  container.appendChild(card);
+}
+
+
+/* ---------- вставка карточки по номеру ---------- */									   
+function insertSorted(container,card,n,map){
+  var ph=container.querySelector('.placeholder');
+  if(ph) ph.remove();
+  for(var k in map){
+    if(+k>n){ container.insertBefore(card, map[k].ref); return; }
+  }
+  container.appendChild(card);
+}
+
+
+/* ---------- датчики температуры ---------- */																 
+function ensureT(n){
+  if(S.T[n]) return S.T[n];
+  var card=document.createElement('div'); card.className='card';
+  var head=document.createElement('div'); head.className='row';
+  var name=document.createElement('span'); name.className='name'; name.textContent='Датчик '+n;
+  var temp=document.createElement('span'); temp.className='temp'; temp.textContent='—';
+  var setp=document.createElement('span'); setp.className='setp'; setp.textContent='';
+  head.appendChild(name); head.appendChild(temp);
+  var chips=document.createElement('div'); chips.className='chips';
+  var cAct=document.createElement('span'); cAct.className='chip'; cAct.textContent='неактивен';
+  var cNt=document.createElement('span'); cNt.className='chip'; cNt.textContent='\u2600\uFE0F день';
+  var cMode=document.createElement('span'); cMode.className='chip heat'; cMode.textContent='\uD83D\uDD25 нагрев';
+  chips.appendChild(cAct); chips.appendChild(cNt); chips.appendChild(cMode); chips.appendChild(setp);
+  var ctrls=document.createElement('div'); ctrls.className='ctrls hidden';
+  var swRow=document.createElement('div'); swRow.className='row';
+  var swLab=document.createElement('span'); swLab.className='sub'; swLab.textContent='Контроль';
+  var swWrap=document.createElement('label'); swWrap.className='switch';
+  var sw=document.createElement('input'); sw.type='checkbox';
+  var sld=document.createElement('span'); sld.className='sld';
+  swWrap.appendChild(sw); swWrap.appendChild(sld);
+  swRow.appendChild(swLab); swRow.appendChild(swWrap);
+  var slRow=document.createElement('div'); slRow.className='slrow';
+  var slLab=document.createElement('span'); slLab.className='sub'; slLab.textContent='Уставка';
+  var rng=document.createElement('input'); rng.type='range'; rng.min='-50'; rng.max='100'; rng.step='1'; rng.value='20';
+  var val=document.createElement('span'); val.className='slval'; val.textContent='—';
+  slRow.appendChild(slLab); slRow.appendChild(rng); slRow.appendChild(val);
+  ctrls.appendChild(swRow); ctrls.appendChild(slRow);
+  card.appendChild(head); card.appendChild(chips); card.appendChild(ctrls);
+  var t={ref:card, name:'', rem:false, temp:undefined, act:false, ena:false, mode:0,
+         ntEna:0, ntCur:0, ctrl:undefined, ctrlDy:undefined, ctrlNt:undefined, dragging:false,
+         r:{name:name,temp:temp,setp:setp,cAct:cAct,cNt:cNt,cMode:cMode,ctrls:ctrls,sw:sw,rng:rng,val:val}};
+  S.T[n]=t;
+  sw.addEventListener('change',function(){ pub('EnaT'+n, sw.checked?1:0); });
+  rng.addEventListener('input',function(){ t.dragging=true; val.textContent=rng.value+'°C'; });
+  rng.addEventListener('change',function(){
+    t.dragging=false;
+    var nv=+rng.value, old=(t.ctrl!==undefined)?t.ctrl:0;
+    if(nv===old) return;
+    if(confirm('Изменить уставку датчика «'+(t.name||('Датчик '+n))+'» на '+nv+'°C?')){
+      t.sent=nv;
+      pub('CtrlT'+n, nv);
+    }else{
+      rng.value=old; val.textContent=old+'°C';
+      log('\u2716 отмена — уставка не изменена');
+    }
+  });
+  insertSorted(document.getElementById('secT'),card,n,S.T);
+  return t;
+}
+function updT(n){
+  var t=S.T[n], r=t.r;
+  r.name.textContent=t.name?(n+'. '+t.name):('Датчик '+n);
+  r.temp.textContent=(t.temp!==undefined)?(t.temp+'°C'):'—';
+  if(r.setp){
+    if(t.ctrl!==undefined){ r.setp.textContent='уст. '+t.ctrl+'°C'; r.setp.className='setp '+(t.mode?'cool':'heat'); }
+    else r.setp.textContent='';
+  }
+  r.cAct.textContent=t.act?'АКТИВЕН':'не активен';
+  r.cAct.className='chip '+(t.act?'act':'');
+ 
+/*
+ r.cNt.textContent=t.ntCur?'\uD83C\uDF19 ночь':'\u2600\uFE0F день';
+ r.cNt.className='chip '+(t.ntCur?'night':'day');
+ */
+var enabled = t.ntEna;
+if (enabled == null || enabled === undefined || enabled === false) {
+  r.cNt.textContent = '☀️ + 🌙';
+  r.cNt.className = 'chip';
+} else {
+  r.cNt.textContent = t.ntCur ? '\uD83C\uDF19 ночь' : '\u2600\uFE0F день';
+  r.cNt.className = 'chip ' + (t.ntCur ? 'night' : 'day');
+}
+
+
+
+ r.cMode.textContent=t.mode?'\u2744\uFE0F охлажд.':'\uD83D\uDD25 нагрев';
+  r.cMode.className='chip '+(t.mode?'cool':'heat');
+  r.ctrls.classList.toggle('hidden',!t.rem);
+  if(t.rem){
+    r.sw.checked=!!t.ena;
+    if(!t.dragging) r.rng.value=(t.ctrl!==undefined)?t.ctrl:0;
+    r.val.textContent=(t.ctrl!==undefined)?(t.ctrl+'°C'):'—';
+  }
+}
+
+/* ---------- входы ---------- */									  
+function ensureI(n){
+  if(S.I[n]) return S.I[n];
+  var card=document.createElement('div'); card.className='card';
+  var row=document.createElement('div'); row.className='row';
+  var name=document.createElement('span'); name.className='name'; name.textContent='Вход '+n;
+  var chip=document.createElement('span'); chip.className='chip'; chip.textContent='неактивен';
+  var swWrap=document.createElement('label'); swWrap.className='switch red hidden';
+  var sw=document.createElement('input'); sw.type='checkbox';
+  var sld=document.createElement('span'); sld.className='sld';
+  swWrap.appendChild(sw); swWrap.appendChild(sld);
+  var lamp=document.createElement('span'); lamp.className='lamp hidden';
+  row.appendChild(name); row.appendChild(chip); row.appendChild(swWrap); row.appendChild(lamp);
+  card.appendChild(row);
+  var ii={ref:card,name:'',rem:false,val:false,mode:0,dlon:0,r:{name:name,chip:chip,sw:sw,swWrap:swWrap,lamp:lamp}};
+  S.I[n]=ii;
+  sw.addEventListener('change',function(){ pub('Inp'+n, sw.checked?1:0); });
+  insertSorted(document.getElementById('secI'),card,n,S.I);
+  return ii;
+}
+function updI(n){
+  var ii=S.I[n], r=ii.r;
+  r.name.textContent=ii.name?(n+'. '+ii.name):('Вход '+n);
+  r.chip.textContent=ii.val?'АКТИВЕН':'не активен';
+  r.chip.className='chip '+(ii.val?'act':'');
+  r.swWrap.classList.toggle('hidden',!ii.rem);
+  r.lamp.classList.toggle('hidden',!!ii.rem);
+  r.lamp.classList.toggle('on',!!ii.val);
+  if(ii.rem) r.sw.checked=!!ii.val;
+}
+
+/* ---------- выходы ---------- */										
+function ensureO(n){
+  if(S.O[n]) return S.O[n];
+  var card=document.createElement('div'); card.className='card';
+  var row=document.createElement('div'); row.className='row';
+  var name=document.createElement('span'); name.className='name'; name.textContent='Выход '+n;
+  var chip=document.createElement('span'); chip.className='chip'; chip.textContent='выключен';
+  row.appendChild(name); row.appendChild(chip);
+  var swWrap=document.createElement('label'); swWrap.className='switch';
+  var sw=document.createElement('input'); sw.type='checkbox';
+  var sld=document.createElement('span'); sld.className='sld';
+  swWrap.appendChild(sw); swWrap.appendChild(sld);
+  var lamp=document.createElement('span'); lamp.className='lamp hidden';
+  row.appendChild(swWrap); row.appendChild(lamp);
+  card.appendChild(row);
+  var o={ref:card,name:'',rem:false,val:false,dloff:0,r:{name:name,chip:chip,sw:sw,swWrap:swWrap,lamp:lamp}};
+  S.O[n]=o;
+  sw.addEventListener('change',function(){ pub('Out'+n, sw.checked?1:0); });
+  insertSorted(document.getElementById('secO'),card,n,S.O);
+  return o;
+}
+function updO(n){
+  var o=S.O[n], r=o.r;
+  r.name.textContent=o.name?(n+'. '+o.name):('Выход '+n);
+  r.chip.textContent=o.val?'В работе':'выключен';
+  r.chip.className='chip '+(o.val?'work':'');
+  r.swWrap.classList.toggle('hidden',!o.rem);
+  r.lamp.classList.toggle('hidden',!!o.rem);
+  r.lamp.classList.toggle('on',!!o.val);
+  if(o.rem) r.sw.checked=!!o.val;
+}
+
+/* ---------- аварийные сообщения ---------- */																 
+function renderAlerts(){
+  var sec=document.getElementById('alertSec');
+  if(!S.alerts.length){ sec.classList.add('hidden'); return; }
+  sec.classList.remove('hidden');
+  var box=document.getElementById('secAlert');
+  box.innerHTML='';
+  S.alerts.forEach(function(a){
+    var t=a.t;
+    var ts=('0'+t.getHours()).slice(-2)+':'+('0'+t.getMinutes()).slice(-2)+':'+('0'+t.getSeconds()).slice(-2)
+      +' '+('0'+t.getDate()).slice(-2)+'.'+('0'+(t.getMonth()+1)).slice(-2);
+    box.appendChild(document.createTextNode('['+ts+'] \u26A0 '+a.msg+'\n'));
+  });
+}
+/*Всплывающее уведомление */
+function addAlert(text) {
+  var t = new Date();
+  S.alerts.push({ t: t, msg: text });
+  renderAlerts();
+
+  var reg = navigator.serviceWorker.registration;
+  if (!reg || !reg.active) return;
+
+  if (Notification.permission !== 'granted') {
+    Notification.requestPermission().then(perm => {
+      if (perm === 'granted') reg.active.postMessage({
+        type: 'showNotification',
+        title: '⚠️ AdLogic',
+        body: text
+      });
+    });
+  } else {
+    reg.active.postMessage({
+      type: 'showNotification',
+      title: '⚠️ AdLogic',
+      body: text
+    });
+  }
+}
+
+/* ---------- инициализация ---------- */													  
+document.getElementById('gearBtn').addEventListener('click',function(){
+  var on=document.getElementById('settings').classList.toggle('open');
+  this.classList.toggle('hdract',on);
+});
+document.getElementById('setCloseBtn').addEventListener('click',function(){
+  document.getElementById('settings').classList.remove('open');
+  document.getElementById('gearBtn').classList.remove('hdract');
+});
+document.getElementById('cfgCloseBtn').addEventListener('click',function(){
+  if(window.cfgShow) cfgShow(false);
+});
+document.getElementById('devSel').addEventListener('change',function(){ selectCtrl(this.value); });
+document.getElementById('addCtrlBtn').addEventListener('click',function(){
+  var p=document.getElementById('prefix');
+  p.value='';
+  p.focus();
+});
+document.getElementById('connBtn').addEventListener('click',connect);
+document.getElementById('discBtn').addEventListener('click',disconnect);
+document.getElementById('clearLogBtn').addEventListener('click',function(){ document.getElementById('log').textContent=''; });
+
+document.getElementById('statBtn').addEventListener('click', function(){
+  if(connected){
+    var btn = this;
+
+    btn.classList.add('hdract');
+    clearTimeout(btn._act);
+
+    btn._act = setTimeout(function(){
+      btn.classList.remove('hdract');
+    }, 30000);
+
+    pub('Stat', 0);
+  } else {
+    log('\u2716 нет подключения');
+  }
+});
+
+
+document.getElementById('clearAlertBtn').addEventListener('click',function(){ S.alerts=[]; renderAlerts(); });
+var darkSw=document.getElementById('darkSw');
+function applyTheme(){
+  var d=localStorage.getItem(LS+'dark')==='1';
+  document.body.classList.toggle('dark',d);
+  darkSw.checked=d;
+}
+darkSw.addEventListener('change',function(){
+  localStorage.setItem(LS+'dark', darkSw.checked?'1':'0');
+  applyTheme();
+});
+applyTheme();
+loadForm();
+renderCtrls();
+var as=getSet();
+if(as.host&&as.port&&as.user&&as.pass){
+  log('Автоподключение при запуске…');
+  connect();
+}else{
+  log('Готово. Нажмите «Подключить».');
+}
+document.addEventListener('visibilitychange', function(){
+  if(document.hidden) return;
+  if(client && connected && S.pfx){
+    pub('Stat', 0);
+    var seen = S.lastRx;
+    setTimeout(function(){
+      if(document.hidden || !client || !connected || !S.pfx) return;
+      if(S.lastRx === seen) {
+        log('\u26A0 контроллер не ответил на Stat 0 — принудительное переподключение');
+        connect();
+      }
+    }, 30000);
+  } else if(client){
+    log('\u2026 вкладка снова активна — переподключение');
+    connect();
+  }
+});
+setInterval(updDevStatus,1000);
+</script>
+
+<script>
+'use strict';
+/* ---------- конфигуратор: настройка входов / датчиков / выходов ---------- */										 
+var CONFREG={I:{},T:{},O:{}};
+var COND=[
+ [0,'\u27AD \u27AD \u27AD далее'],
+ [1,'\uD83D\uDD34 1й вход включен'],[2,'\uD83D\uDD34 2й вход включен'],[3,'\uD83D\uDD34 3й вход включен'],[4,'\uD83D\uDD34 4й вход включен'],
+ [5,'\uD83D\uDEAB 1й вход выключен'],[6,'\uD83D\uDEAB 2й вход выключен'],[7,'\uD83D\uDEAB 3й вход выключен'],[8,'\uD83D\uDEAB 4й вход выключен'],
+ [11,'\uD83C\uDF21\uFE0F 1 д.темп-ры'],[12,'\uD83C\uDF21\uFE0F 2 д.темп-ры'],[13,'\uD83C\uDF21\uFE0F 3 д.темп-ры'],[14,'\uD83C\uDF21\uFE0F 4 д.темп-ры'],
+ [15,'\uD83C\uDF21\uFE0F 5 д.темп-ры'],[16,'\uD83C\uDF21\uFE0F 6 д.темп-ры'],[17,'\uD83C\uDF21\uFE0F 7 д.темп-ры'],[18,'\uD83C\uDF21\uFE0F 8 д.темп-ры'],
+ [21,'\uD83D\uDEAB 1й выход выключен'],[22,'\uD83D\uDEAB 2й выход выключен'],[23,'\uD83D\uDEAB 3й выход выключен'],[24,'\uD83D\uDEAB 4й выход выключен']
+];
+function updCOND(){
+  var out=[[0,'\u27AD \u27AD \u27AD далее']], i, k;
+  function pres(reg,box,n){ return reg[n]!==undefined || box[n]!==undefined; }
+  var anyI=false;
+  for(i=1;i<=4;i++) if(pres(CONFREG.I,S.I,i)) anyI=true;
+  if(anyI){
+    for(i=1;i<=4;i++){
+      if(!pres(CONFREG.I,S.I,i)) continue;
+      if(CONFREG.I[i]&&num(CONFREG.I[i].Type)===2) continue;
+      out.push([i,'\uD83D\uDD34 '+i+'й Вход (актив)']);
+      out.push([i+4,'\uD83D\uDEAB '+i+'й Вход (выкл)']);
+    }
+  } else {
+    for(i=1;i<=4;i++){ out.push([i,'\uD83D\uDD34 '+i+'й Вход (актив)']); out.push([i+4,'\uD83D\uDEAB '+i+'й Вход (выкл)']); }
+  }
+ 
+ var anyT=false;
+  for(i=1;i<=8;i++) if(pres(CONFREG.T,S.T,i)) out.push([10+i,'\uD83C\uDF21\uFE0F '+i+'й д.темп-ры']);
+ 
+ var anyO=false;
+  for(i=1;i<=4;i++) if(pres(CONFREG.O,S.O,i)) anyO=true;
+  if(anyO){
+    for(i=1;i<=4;i++){
+      if(!pres(CONFREG.O,S.O,i)) continue;
+      if(CONFREG.O[i]&&num(CONFREG.O[i].Mod)===3) continue;
+      out.push([20+i,'\uD83D\uDEAB '+i+'й Выход (выкл)']);
+    }
+  } else {
+    for(i=1;i<=4;i++) out.push([20+i,'\uD83D\uDEAB '+i+'й Выход (выкл)']);
+  }
+  COND.length=0;
+  for(k=0;k<out.length;k++) COND.push(out[k]);
+}
+function applyVis(){
+  var n, di, doo;
+  for(n in S.I){ di=CONFREG.I[n]; S.I[n].ref.style.display=(di&&num(di.Type)===2)?'none':''; }
+  for(n in S.O){ doo=CONFREG.O[n]; S.O[n].ref.style.display=(doo&&num(doo.Mod)===3)?'none':''; }
+}
+var DWK=[[0,'💫 Ежедневно 24/7'],[1,'⚒ По будням'],[2,'🏳 По выходным']];
+var CFG={
+ I:{t:'ConfI',els:[1,2,3,4],f:[
+   {k:'Name',lb:'Название входа',ty:'name'},
+   {k:'Type',lb:'Тип контакта',ty:'sel',o:[[0,'⎇ Норм. открыт (NO)'],[1,'⌥ Норм. закрыт (NC)'],[2,'✖ Вход отключен']]},
+   {k:'Mod',lb:'Режим работы',ty:'sel',o:[[0,'⎇ Кнопка'],[1,'⎍ Триггер']]},
+   {k:'Dlyon',lb:'Задержка включен.',ty:'sl',mn:0,mx:255,st:1,u:'сек'},
+   {k:'Dlyoff',lb:'Задержка отключен.',ty:'sl',mn:0,mx:255,st:1,u:'сек'},
+   {k:'Msg',lb:'Уведомление по MQTT',ty:'sw'},
+   {k:'MsgOn',lb:'Сообщение при вкл',ty:'MsgOn'},
+   {k:'MsgOff',lb:'Сообщение при выкл',ty:'MsgOff'},
+   {k:'Rmt',lb:'Дистанц. управление',ty:'sw'}
+   
+ ]},
+	/*{k: lb:'(Защитная темп-ра работает даже при не активном датчике)'}, */														
+ T:{t:'ConfT',els:[1,2,3,4,5,6,7,8,0],f:[
+   {k:'Name',lb:'Название датчика',ty:'name'},
+   {k:'T',lb:'Текущая темп-ра',ty:'temp',u:'°C'},
+   {k:'St',lb:'Текущий статус',ty:'led',on:'АКТИВЕН',off:'не активен',onCls:'act'},
+   {k:'CurNt',lb:'Текущий режим',ty:'led',on:'\uD83C\uDF19 ночь',off:'\u2600\uFE0F день',onCls:'night',offCls:'day'},
+   {k:'En',lb:'Включить контроль',ty:'sw',onl:'ВКЛЮЧЕН',offl:'выключен'},
+   {k:'Mod',lb:'Охлаждение/нагрев',ty:'sw',onv:0,onl:'\uD83D\uDD25 нагрев',offl:'\u2744\uFE0F охлаждение'},
+   {k:'TDy',lb:'Установка темп-ры',ty:'sl',mn:-20,mx:90,st:1,u:'°C'},
+   {k:'Hist',lb:'Гистерезис темп-ры',ty:'sl',mn:0,mx:50,st:1,u:'°C'},
+   {k:'TSafe',lb:'Защитная темп-ра',ty:'sl',mn:-20,mx:90,st:1,u:'°C'},
+   {k:'NtEn',lb:'Добавить ночной режим',ty:'sw',onl:'включен',offl:'выключен'},
+   {k:'TNt',lb:'Темп. ночь режим',ty:'sl',mn:-20,mx:90,st:1,u:'°C'},
+   {k:'DWk',lb:'Дни работы ночн. реж.',ty:'sel',o:DWK},
+   {k:'NtTm',lb:'Время ночного режима',ty:'ro'},
+   {k:'NtRun',lb:'Старт',ty:'tm'},
+   {k:'NtEnd',lb:'Конец',ty:'tm'},
+   {k:'Msg',lb:'Уведомление по MQTT',ty:'sw'},
+   {k:'MsgOn',lb:'Сообщение при вкл',ty:'MsgOn'},
+   {k:'MsgOff',lb:'Сообщение при выкл',ty:'MsgOff'},
+   {k:'Rmt',lb:'Дистанц. управление',ty:'sw'}
+ ]},
+ O:{t:'ConfO',els:[1,2,3,4],f:[
+   {k:'Name',lb:'Название выхода',ty:'name'},
+   {k:'Mod',lb:'Режим работы',ty:'sel',o:[[0,'♻ Всегда 24/7'],[1,'⎆🕙 Времен. рамки от сигнала'],[2,'⏱ По таймеру'],[3,'✖ Выход отключен']]},
+   {k:'En',lb:'Текущее состояние',ty:'sw',onl:'В РАБОТЕ',offl:'выключен'},
+   {k:'Lg1',lb:'1-е условие: вход "a"',ty:'sel',o:COND},
+   {k:'Lg2',lb:'2-е условие: и вход "b"',ty:'sel',o:COND},
+   {k:'Lg3',lb:'3-е условие: и вход "c"',ty:'sel',o:COND},
+   {k:'LgSel',lb:'или другой сценарий',ty:'sw',onl:'ꬹꬹꬹ Сценарий 2',offl:'ꬹꬹꬹ Сценарий 1'},
+   {k:'Dly',lb:'Задержка отключен.',ty:'sl',mn:0,mx:255,st:1,u:'сек'},
+   {k:'DWk',lb:'Дни работы выхода',ty:'sel',o:DWK},
+   {k:'Tm',lb:'Время работы выхода',ty:'ro'},
+   {k:'TmRun',lb:'Старт',ty:'tm'},
+   {k:'TmEnd',lb:'Конец',ty:'tm'},
+   {k:'Msg',lb:'Уведомление по MQTT',ty:'sw'},
+    {k:'Rmt',lb:'Дистанц. управление',ty:'sw'}
+ ]}
+};
+var cfgTab='I', cfgSel={I:1,T:1,O:1}, cfgData={I:{},T:{},O:{}}, cfgOpenFlag=false;
+
+function cfgSend(key,val){
+  if(!connected||!client){ log('\u2716 не подключено — команда не отправлена'); return; }
+  pub(CFG[cfgTab].t, (key===null)?String(val):(key+':'+val));
+}
+function cfgReset(){ cfgData={I:{},T:{},O:{}}; CONFREG={I:{},T:{},O:{}}; updCOND(); applyVis(); if(cfgOpenFlag) cfgRender(); }
+function cfgStat(msg){ document.getElementById('cfgStat').textContent=msg; }
+function cfgSync(){
+  if(!connected||!client){ cfgStat('подключитесь — настройка недоступна'); return; }
+  pub('ConfAll','0');
+  cfgStat('конфигуратор: синхронизация…');
+}
+function cfgShow(open){
+  cfgOpenFlag=open;
+  document.getElementById('cfgSec').classList.toggle('hidden',!open);
+  document.getElementById('cfgBtn').classList.toggle('hdract',open);
+  if(open){ cfgRender(); cfgSync(); if(connected&&client) cfgSend('Seln',cfgSel[cfgTab]); }
+}
+function tparse(s){
+  var o={}, i=0, n=s.length;
+  function skip(){ while(i<n && (s[i]===' '||s[i]==='\u0009'||s[i]===',')) i++; }
+  skip();
+  if(s[i]!=='{') return null;
+  i++;
+  for(;;){
+    skip(); if(i>=n) break;
+    if(s[i]==='}'){ i++; break; }
+    var a=s.indexOf(':',i); if(a<0) break;
+    var key=s.slice(i,a).trim();
+    if(key.charAt(0)==='"') key=key.slice(1,key.length-1);
+    i=a+1; skip();
+    var raw='';
+    if(s[i]==='"'){
+      var e=i+1;
+      while(e<n && s[e]!=='"'){ if(s[e]==='\\') e++; e++; }
+      raw=s.slice(i+1,e); i=e+1;
+    } else {
+      var e2=i;
+      while(e2<n && s[e2]!==',' && s[e2]!=='}') e2++;
+      raw=s.slice(i,e2).trim(); i=e2;
+    }
+    var num=Number(raw);
+    o[key]=(raw!=='' && !isNaN(num)) ? num : raw;
+  }
+  return o;
+}
+function tsplit(o){
+  if(!o) return;
+  function sp(src,a,b){
+    if(typeof o[src]==='string'){
+      var m=o[src].match(/^(\d{1,2}:\d{2})\s*\u27AD\s*(\d{1,2}:\d{2})$/);
+      if(m){ o[a]=m[1]; o[b]=m[2]; }
+    }
+  }
+  sp('NtTm','NtRun','NtEnd');
+  sp('Tm','TmRun','TmEnd');
+}
+function cfgMsg(topic,payload){
+  var i=topic.indexOf('/sent/'); if(i<0) return;
+  if(topic.slice(0,i)!==S.pfx) return;
+  var key=topic.slice(i+6), msg=String(payload).trim();
+  if(key==='ConfAll'){
+    cfgStat(msg==='1' ? ('Конфигуратор: в онлайне'+(S.dev.ip?' \u00B7 IP '+S.dev.ip:'')) : 'Конфигуратор: нет связи');
+    return;
+  }
+  var tab=(key==='ConfI')?'I':(key==='ConfT')?'T':(key==='ConfO')?'O':null;
+  if(!tab) return;
+  var o=tparse(msg);
+  if(o&&typeof o==='object'){
+    tsplit(o);
+    var en=(o.Seln!==undefined)?num(o.Seln):cfgSel[tab];
+    CONFREG[tab][en]=o;
+    var d=cfgData[tab];
+    for(var k in o) d[k]=o[k];
+    updCOND(); applyVis();
+    cfgRender();
+  }
+}
+function mk(tag,cls,txt){
+  var e=document.createElement(tag);
+  if(cls) e.className=cls;
+  if(txt!==undefined) e.textContent=txt;
+  return e;
+}
+function cfgElsList(tab){
+  if(tab==='I'){
+    var hasT=false;
+    for(var k in CONFREG.T){ if(!isNaN(Number(k))&&Number(k)>=1){ hasT=true; break; } }
+    if(hasT) return [1,2,3];
+    return [1,2,3,4];
+  }
+  if(tab==='O') return [1,2,3,4];
+  var set={}, out2=[];
+  for(var k in CONFREG.T){ var v=Number(k); if(!isNaN(v)&&v>=1) set[v]=1; }
+  for(var k in S.T){ var v=Number(k); if(!isNaN(v)&&v>=1) set[v]=1; }
+  for(var q=1;q<=8;q++) if(set[q]) out2.push(q);
+  return out2;
+}
+function cfgRender(){
+  var tabs=document.querySelectorAll('.cfgtab');
+  for(var i=0;i<tabs.length;i++) tabs[i].classList.toggle('active',tabs[i].getAttribute('data-t')===cfgTab);
+  var c=CFG[cfgTab], d=cfgData[cfgTab];
+  var elsBox=document.getElementById('cfgEls'); elsBox.innerHTML='';
+  cfgElsList(cfgTab).forEach(function(n){
+    var b=mk('button','cfgel', n===0?'\u2014':String(n));
+    if(n===cfgSel[cfgTab]) b.classList.add('active');
+    b.addEventListener('click',function(){
+      cfgSel[cfgTab]=n;
+      cfgData[cfgTab]={};
+      cfgRender();
+      cfgSend('Seln',n);
+    });
+    elsBox.appendChild(b);
+  });
+  var box=document.getElementById('cfgCard'); box.innerHTML='';
+  if(cfgTab==='T' && cfgElsList('T').length===0){
+    box.innerHTML='<span class="placeholder">Датчики температуры не подключены</span>';
+    return;
+  }
+  var has=false; for(var k in d){ has=true; break; }
+  if(!has){ box.innerHTML='<span class="placeholder">Ожидание ответа от контроллера…</span>'; return; }
+  var fi=0;
+  while(fi<c.f.length){
+    var f0=c.f[fi];
+    if(f0.ty==='tm'&&c.f[fi+1]&&c.f[fi+1].ty==='tm'){ box.appendChild(cfgTmPair(f0,c.f[fi+1],d)); fi+=2; continue; }
+    box.appendChild(cfgField(f0,d)); fi++;
+  }
+}
+function cfgTmPair(f1,f2,d){
+  var row=mk('div','cfgrow cfgpair');
+  [f1,f2].forEach(function(f){
+    var lab=mk('label','cplab',f.lb);
+    var ti=document.createElement('input'); ti.type='time'; ti.className='cptime';
+    var v=d[f.k];
+    if(v!==undefined && /^\d{1,2}:\d{2}/.test(String(v))) ti.value=String(v).slice(0,5);
+    ti.addEventListener('change',function(){ if(ti.value) cfgSend(f.k,ti.value); });
+    row.appendChild(lab); row.appendChild(ti);
+  });
+  return row;
+}
+function cfgField(f,d){
+  var v=d[f.k], row=mk('div','cfgrow'), lab=mk('label',null,f.lb);
+  row.appendChild(lab);
+  if(f.ty==='temp'){
+    if(f.u!==undefined && typeof v==='number') v=v+f.u;
+    row.appendChild(mk('span','cfgtemp',(v===undefined||v==='')?'\u2014':String(v)));
+    return row;
+  }
+  if(f.ty==='name'){
+    var ni=document.createElement('input'); ni.type='text'; ni.className='cfgname';
+    ni.value=(v===undefined)?'':String(v);
+    ni.placeholder='Имя элемента';
+    ni.addEventListener('keydown',function(e){ if(e.key==='Enter') ni.blur(); });
+    ni.addEventListener('change',function(){ if(ni.value.trim()) cfgSend('Name',ni.value.trim()); });
+    row.appendChild(ni);
+    return row;
+  }
+  if(f.ty==='MsgOn'){
+    var ni=document.createElement('input'); ni.type='text'; ni.className='cfgname';
+    ni.value=(v===undefined)?'':String(v);
+    ni.placeholder='Текст сообщения';
+    ni.addEventListener('keydown',function(e){ if(e.key==='Enter') ni.blur(); });
+    ni.addEventListener('change',function(){ if(ni.value.trim()) cfgSend('MsgOn',ni.value.trim()); });
+    row.appendChild(ni);
+    return row;
+  }
+  if(f.ty==='MsgOff'){
+    var ni=document.createElement('input'); ni.type='text'; ni.className='cfgname';
+    ni.value=(v===undefined)?'':String(v);
+    ni.placeholder='Текст сообщения';
+    ni.addEventListener('keydown',function(e){ if(e.key==='Enter') ni.blur(); });
+    ni.addEventListener('change',function(){ if(ni.value.trim()) cfgSend('MsgOff',ni.value.trim()); });
+    row.appendChild(ni);
+    return row;
+  }
+  if(f.ty==='ro'){
+    if(f.u!==undefined && typeof v==='number') v=v+f.u;
+    row.appendChild(mk('span','sub',(v===undefined||v==='')?'\u2014':String(v)));
+    return row;
+  }
+ 
+
+/*
+ if(f.ty==='led'){
+    var on=(v==='1'||v===1);
+    row.appendChild(mk('span','chip '+(on?(f.onCls||'work'):(f.offCls||'')), on?f.on:f.off));
+    return row;
+  }
+ */ 
+ 
+if(f.ty === 'led'){
+    var text, cls;
+
+    if(f.k === 'CurNt' && d && d.NtEn === 0){
+      text = '☀️+🌙 24/7';
+      cls = 'chip';
+    } else {
+      var on = (v === '1' || v === 1);
+      text = on ? f.on : f.off;
+      cls = 'chip ' + (on ? (f.onCls || '') : (f.offCls || ''));
+    }
+
+    row.appendChild(mk('span', cls, text));
+    return row;
+  }
+
+  
+  if(f.ty==='sel'){
+    var s=document.createElement('select');
+    f.o.forEach(function(op){
+      var oe=document.createElement('option');
+      oe.value=op[0]; oe.textContent=op[1];
+      s.appendChild(oe);
+    });
+    if(v!==undefined) s.value=String(v);
+    s.addEventListener('change',function(){ cfgSend(f.k,s.value); });
+    row.appendChild(s);
+    return row;
+  }
+if(f.ty==='sw'){
+    var cls = 'switch sm';
+    if(f.lb === 'Охлаждение/нагрев') cls = 'switch sm switch-mod';
+    var wrap=mk('label', cls);
+    var inp=document.createElement('input'); inp.type='checkbox';
+    var onv=(f.onv===undefined)?1:f.onv;
+    var on=(f.onv!==undefined)?(String(v)===String(onv)):(v==='1'||v===1);
+    inp.checked=!!on;
+    wrap.appendChild(inp); wrap.appendChild(mk('span','sld'));
+    var txt=mk('span','sub', inp.checked?(f.onl||'вкл'):(f.offl||'выкл'));
+    inp.addEventListener('change',function(){
+      var nv;
+      if(f.onv!==undefined) nv=inp.checked?onv:(onv===0?1:0);
+      else nv=inp.checked?1:0;
+      txt.textContent=inp.checked?(f.onl||'вкл'):(f.offl||'выкл');
+      cfgSend(f.k,nv);
+    });
+    row.appendChild(wrap); row.appendChild(txt);
+    return row;
+  }
+
+if(f.ty === 'sl'){
+    var wrap2 = mk('div', 'cfgrow');
+    var labSl = mk('label', 'cplab', f.lb);
+    var rng = document.createElement('input');
+    rng.type = 'range';
+    rng.min = f.mn;
+    rng.max = f.mx;
+    rng.step = f.st;
+
+    var initV = (v === undefined) ? f.mn : num(v);
+    rng.value = initV;
+
+    var confirmedVal = initV;          // последнее значение, которое точно отправлено
+    var sv = mk('span', 'slval', initV + (f.u || ''));
+
+    // во время движения — только обновляем текст, ничего не отправляем
+    rng.addEventListener('input', function(){
+        sv.textContent = (+rng.value) + (f.u || '');
+    });
+
+    function apply(){
+        var newVal = +rng.value;
+        if(newVal === confirmedVal) return; // ничего не изменилось — без диалога
+
+        if(confirm(f.lb + '\nНовое значение: ' + newVal + '\nПрименить?')){
+            cfgSend(f.k, newVal);
+            confirmedVal = newVal;
+            sv.textContent = confirmedVal + (f.u || '');
+        } else {
+            // «Отмена»: возвращаем и ползунок, и текст
+            rng.value = confirmedVal;
+            sv.textContent = confirmedVal + (f.u || '');
+        }
+    }
+
+    // pointerup — универсально (мышь + тач).
+    // change — надёжный запасной именно для type="range".
+    rng.addEventListener('pointerup', apply);
+    rng.addEventListener('change', apply);
+
+    wrap2.appendChild(labSl);
+    wrap2.appendChild(rng);
+    wrap2.appendChild(sv);
+    return wrap2;
+}
+
+
+  if(f.ty==='tm'){
+    var ti=document.createElement('input'); ti.type='time';
+    if(v!==undefined && /^\d{1,2}:\d{2}/.test(String(v))) ti.value=String(v).slice(0,5);
+    ti.addEventListener('change',function(){ if(ti.value) cfgSend(f.k,ti.value); });
+    row.appendChild(ti);
+    return row;
+  }
+  return row;
+}
+window.cfgHook=cfgMsg;
+window.cfgReset=cfgReset;
+if(client) client.on('message',cfgHook);
+document.getElementById('cfgBtn').addEventListener('click',function(){ cfgShow(!cfgOpenFlag); });
+(function(){
+  var tabs=document.querySelectorAll('.cfgtab');
+  for(var i=0;i<tabs.length;i++)(function(b){
+    b.addEventListener('click',function(){
+      cfgTab=b.getAttribute('data-t');
+      cfgRender();
+      if(connected&&cfgOpenFlag) cfgSend('Seln',cfgSel[cfgTab]);
+    });
+  })(tabs[i]);
+})();
+cfgStat('подключитесь — настройка недоступна');
+
+if ('serviceWorker' in navigator) {
+  navigator.serviceWorker.register('/sw.js', { scope: '/' })
+    .then(reg => console.log('SW зарегистрирован, scope:', reg.scope))
+    .catch(err => console.error('Ошибка регистрации:', err));
+}
+</script>
+
+</body>
+</html>
