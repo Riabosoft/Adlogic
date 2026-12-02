@@ -10,8 +10,13 @@
 
 <link rel="icon" href="./favicon.ico" type="image/x-icon">
 <link rel="apple-touch-icon" href="./apple-touch-icon.png" sizes="180x180">
-	
+
+
 <style>
+
+
+
+
 /*<script src="https://unpkg.com/mqtt@4.3.7/dist/mqtt.min.js"></script>*/
 
 /* ==========================================
@@ -477,6 +482,7 @@ body.dark .gchip{background:#2e3846;color:#e4e9ef}
 .gdate{flex:1;min-width:0;border:1px solid #c9d1da;border-radius:7px;padding:5px 8px;font-size:13px;background:#fff;color:#222}
 body.dark .gdate{background:#1a212b;color:#e4e9ef;border-color:#39434f}
 
+#gTemp, #gOut { touch-action: pan-y; }
 
 /* Размер окна графиков */
 #gTemp { height: 200px; }
@@ -486,6 +492,7 @@ body.dark .gdate{background:#1a212b;color:#e4e9ef;border-color:#39434f}
   #gTemp { height: 150px; }
   #gOut  { height: 100px; }
 }
+
 
 </style>
 
@@ -532,10 +539,9 @@ body.dark .gdate{background:#1a212b;color:#e4e9ef;border-color:#39434f}
  
   <section id="graphSec" class="hidden"><h2>📈 Графики</h2>
     <div class="card">
-      <div class="row"><span class="sub">🌡 Тренды температур</span><button class="btn sm" id="gLoadBtn">📥 история</button></div>
+      <div class="row"><span class="sub">🌡 Температура</span><button class="btn sm" id="gLoadBtn">📥 история</button></div>
       <div class="row" style="margin-top:6px">
-        <input type="date" id="gDate" class="gdate">
-        <button class="btn sm" id="gDayBtn">📅 показать</button>
+        <input type="date" id="gDate" onchange="tlogPickDay(this.value)">
         <button class="btn sm" id="gLiveBtn">⟲ сейчас</button>
       </div>
       <canvas id="gTemp"></canvas>
@@ -1785,6 +1791,8 @@ var TLOGC=['#e6194b','#2e9e3a','#4363d8','#f58231','#911eb4','#0097a7','#d81b60'
 var tlogRows=[], tlogNt=0, tlogSelT=null, tlogSelO=null;
 var tlogLiveT={}, tlogLiveO={};               // последние живые значения
 var tlogViewDay=null;                          // null = «сейчас», иначе 'YYYY-MM-DD'
+var tlogOff=0;    // сдвиг окна свайпом, сек
+var tlogSpan=0;   // фактический диапазон данных, сек — заполнят tlogDrawTemp/tlogDrawOut
 var tlogLastLiveTs=0, tlogLastLiveSig='';
 var tlogNameTmr=0;
 
@@ -1922,17 +1930,24 @@ function tlogSaveSel(k){ try{ localStorage.setItem(LS+'g'+k+(S.pfx||''),JSON.str
 function tlogBuildChecks(){
   var boxT=document.getElementById('gTempChecks'), boxO=document.getElementById('gOutChecks');
   if(!boxT||!boxO) return;
-  var nt=tlogNt,k;
+  var nt=tlogNt,k,i;
   for(k in S.T){ var v=+k; if(v>nt) nt=v; }
   if(nt<1) nt=1;
+  // сброс выбора с выключенных выходов — до отрисовки чипов
+  var so=tlogSel('O',4), ch=false;
+  for(i=0;i<4;i++){ if(so[i] && !tlogOutOn(i+1)){ so[i]=false; ch=true; } }
+  if(ch) tlogSaveSel('O');
   tlogChipRow(boxT,'T',nt,tlogTName);
   tlogChipRow(boxO,'O',4,tlogOName);
+  tlogApplyOutVis();
 }
+
 function tlogChipRow(box,k,n,nameFn){
   var sel=tlogSel(k,n);
   box.innerHTML='';
   for(var i=0;i<n;i++){
     (function(i){
+	  if(k==='O' && !tlogOutOn(i+1)) return;   // выключенный выход — без чипа
       var c=document.createElement('span');
       c.className='gchip';
       var col=TLOGC[i%TLOGC.length];
@@ -1962,6 +1977,29 @@ function tlogCtx(id){
   ctx.setTransform(dpr,0,0,dpr,0,0);
   return {ctx:ctx,w:w,h:h};
 }
+
+function tlogPickDay(v){
+  if(!v){ tlogShowLive(); return; }
+  if(v === tlogDayStr(tlogNowTs())){ tlogShowLive(); return; }  // «сегодня» → живой режим
+  tlogOff = 0;
+  tlogLoadDay(v);
+}
+// включён ли выход n (1..4)
+// включён ли выход n (1..4): Mod=3 → отключен
+function tlogOutOn(n){
+  var o = S.O && S.O[n];
+  return o ? (+o.Mod !== 3) : true;   // конфиг не пришёл — считаем включённым
+}
+
+
+function tlogApplyOutVis(){
+  var allOff = [1,2,3,4].every(function(i){ return !tlogOutOn(i); });
+  var cv  = document.getElementById('gOut');
+  var box = document.getElementById('gOutChecks');
+  if(cv)  cv.style.display  = allOff ? 'none' : '';
+  if(box) box.style.display = allOff ? 'none' : '';
+}
+
 function tlogTheme(){
   var dark=document.body.classList.contains('dark');
   return {text:dark?'#9aa7b5':'#5a6572', grid:dark?'#2a323d':'#eceff3'};
@@ -2012,8 +2050,11 @@ function tlogDrawTemp(){
   series.forEach(function(s){ s.pts.forEach(function(p){ if(p[1]<min)min=p[1]; if(p[1]>max)max=p[1]; }); });
   if(max-min<4){ var c=(max+min)/2; min=c-2; max=c+2; }
   min=Math.floor(min)-0.5; max=Math.ceil(max)+0.5;
-  var t0=tlogRows[0].ts, t1=tlogRows[n-1].ts;
-  if(t1<=t0) t1=t0+600;
+  var d0=tlogRows[0].ts, t1=tlogRows[n-1].ts;
+  if(t1<=d0) t1=d0+600;
+  tlogSpan=t1-d0;                                          // диапазон данных — для свайпа
+  tlogOff=Math.min(tlogOff, Math.max(0, tlogSpan-3600));   // не утащить окно за пределы
+  var t0=d0+tlogOff;                                       // ← сдвиг окна влево убран
   function X(ts){ return L+(ts-t0)/(t1-t0)*(W-L-R); }
   function Y(v){ return Tm+(max-v)/(max-min)*(H-Tm-Bm); }
   ctx.font='11px system-ui';
@@ -2023,6 +2064,8 @@ function tlogDrawTemp(){
     ctx.fillStyle=th.text; ctx.textAlign='right'; ctx.fillText(vv.toFixed(1),L-4,y+4);
   }
   tlogXGrid(ctx,X,t0,t1,W,H,Tm,Bm,th);
+  ctx.save();                                              // обрезка: линии не вылезают на ось Y
+  ctx.beginPath(); ctx.rect(L,Tm,W-L-R,H-Tm-Bm); ctx.clip();
   series.forEach(function(s){
     ctx.strokeStyle=TLOGC[s.i%TLOGC.length]; ctx.lineWidth=2;
     ctx.beginPath();
@@ -2036,6 +2079,7 @@ function tlogDrawTemp(){
       ctx.beginPath(); ctx.arc(X(s.pts[0][0]),Y(s.pts[0][1]),3,0,6.3); ctx.fill();
     }
   });
+  ctx.restore();
 }
 
 function tlogDrawOut(){
@@ -2045,15 +2089,18 @@ function tlogDrawOut(){
   ctx.clearRect(0,0,W,H);
   var sel=tlogSel('O',4), n=tlogRows.length, series=[],i,j;
   for(i=0;i<4&&n;i++){
-    if(!sel[i]) continue;
+  if(!sel[i] || !tlogOutOn(i+1)) continue;   // ← добавлен tlogOutOn
     var pts=[];
     for(j=0;j<n;j++) pts.push([tlogRows[j].ts,tlogRows[j].o[i]]);
     series.push({i:i,pts:pts});
   }
   function Y(v){ return Tm+(1-v)*(H-Tm-Bm); }
   if(!series.length){ tlogNoData(ctx,W,H,th); return; }
-  var t0=tlogRows[0].ts, t1=tlogRows[n-1].ts;
-  if(t1<=t0) t1=t0+600;
+  var d0=tlogRows[0].ts, t1=tlogRows[n-1].ts;
+  if(t1<=d0) t1=d0+600;
+  tlogSpan=t1-d0;                                          // диапазон данных — для свайпа
+  tlogOff=Math.min(tlogOff, Math.max(0, tlogSpan-3600));   // не утащить окно за пределы
+  var t0=d0+tlogOff;                                       // ← сдвиг окна
   function X(ts){ return L+(ts-t0)/(t1-t0)*(W-L-R); }
   ctx.font='11px system-ui';
   [[0,'off'],[1,'on']].forEach(function(a){
@@ -2062,6 +2109,8 @@ function tlogDrawOut(){
     ctx.fillStyle=th.text; ctx.textAlign='right'; ctx.fillText(a[1],L-4,y+4);
   });
   tlogXGrid(ctx,X,t0,t1,W,H,Tm,Bm,th);
+  ctx.save();                                              // обрезка
+  ctx.beginPath(); ctx.rect(L,Tm,W-L-R,H-Tm-Bm); ctx.clip();
   series.forEach(function(s){
     ctx.strokeStyle=TLOGC[s.i%TLOGC.length]; ctx.lineWidth=2;
     ctx.beginPath();
@@ -2074,8 +2123,37 @@ function tlogDrawOut(){
     });
     ctx.stroke();
   });
+  ctx.restore();
 }
+
+
 function tlogDrawAll(){ tlogDrawTemp(); tlogDrawOut(); }
+
+
+function tlogBindPan(cv){
+  let x0=null, off0=0;
+  cv.addEventListener('touchstart', e=>{
+    if(e.touches.length!==1){ x0=null; return; }
+    x0=e.touches[0].clientX; off0=tlogOff;
+  }, {passive:true});
+  cv.addEventListener('touchmove', e=>{
+    if(x0===null) return;
+    const dx=e.touches[0].clientX-x0;
+    const w=Math.max(1, cv.clientWidth-36-10);
+    const spp=Math.max(1,(tlogSpan-tlogOff))/w;            // секунд на пиксель
+    tlogOff=Math.min(Math.max(0, off0-dx*spp), Math.max(0, tlogSpan-3600));
+    tlogDrawTemp(); tlogDrawOut();                         // перерисовать оба
+  }, {passive:true});
+  const end=()=>{ x0=null; };
+  cv.addEventListener('touchend', end, {passive:true});
+  cv.addEventListener('touchcancel', end, {passive:true});
+}
+tlogBindPan(document.getElementById('gTemp'));
+tlogBindPan(document.getElementById('gOut'));
+
+
+
+
 
 /* ---------- просмотр: «сейчас» и по датам ---------- */
 function tlogFillFromFile(txt){
@@ -2086,11 +2164,13 @@ function tlogFillFromFile(txt){
   });
 }
 function tlogShowLive(){
+  tlogOff = 0;
   tlogViewDay=null; tlogRows=[]; tlogNt=0;
   tlogFillFromFile(localStorage.getItem(tlogSKey(tlogDayStr(tlogNowTs())))||'');
   tlogBuildChecks(); tlogDrawAll();
 }
 function tlogLoadDay(day){
+  tlogOff = 0;
   if(!/^\d{4}-\d{2}-\d{2}$/.test(day)) return;
   tlogViewDay=day; tlogRows=[]; tlogNt=0;
   tlogFillFromFile(localStorage.getItem(tlogSKey(day))||'');
@@ -2104,11 +2184,12 @@ document.getElementById('gLoadBtn').addEventListener('click',function(){
   pub('Chunk','1');
   log('→ запрос истории телеметрии');
 });
-document.getElementById('gDayBtn').addEventListener('click',function(){
-  var d=document.getElementById('gDate').value;
-  if(d) tlogLoadDay(d);
-});
+
 document.getElementById('gLiveBtn').addEventListener('click',tlogShowLive);
+
+document.getElementById('gDate').addEventListener('change',function(){
+  tlogPickDay(this.value);
+});
 
 /* ---------- показ секции при подключении ---------- */
 (function(){
