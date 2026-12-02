@@ -461,6 +461,28 @@ body.dark header button.hdract{
 body.dark .temp.flash { color: #ff3b30 !important; }
 
 *footer, [class*="htmlkin"], [id$="banner"] { display: none !important; }*
+
+
+/* ==========================================
+   18. ГРАФИКИ ТЕЛЕМЕТРИИ
+   ========================================== */
+#graphSec .card{padding:8px 10px}
+#graphSec canvas{width:100%;display:block;margin-top:8px;border:1px solid #eceff3;border-radius:8px}
+body.dark #graphSec canvas{border-color:#2e3846}
+.gchips{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.gchip{
+  display:inline-flex;align-items:center;gap:5px;
+  font-size:12px;font-weight:600;padding:4px 10px;
+  border-radius:18px;cursor:pointer;color:#222;background:#fff
+}
+.gchip .gdot{width:10px;height:10px;border-radius:50%;flex:none}
+.gchip.off{opacity:.35;text-decoration:line-through}
+body.dark .gchip{background:#2e3846;color:#e4e9ef}
+
+.gdate{flex:1;min-width:0;border:1px solid #c9d1da;border-radius:7px;padding:5px 8px;font-size:13px;background:#fff;color:#222}
+body.dark .gdate{background:#1a212b;color:#e4e9ef;border-color:#39434f}
+
+
 </style>
 
 </head>
@@ -503,7 +525,28 @@ body.dark .temp.flash { color: #ff3b30 !important; }
   <section><h2>🌡 Датчики температуры</h2><div id="secT"><span class="placeholder">🌡 ДАТЧИКИ НЕ ПОДКЛЮЧЕНЫ.</span></div></section>
   <section><h2>⎆ Входы</h2><div id="secI"><span class="placeholder">⎆ ожидание данных…</span></div></section>
   <section><h2>₪ Выходы</h2><div id="secO"><span class="placeholder">₪ ожидание данных…</span></div></section>
-  <section id="alertSec" class="hidden"><h2>⚠ Извещения</h2><div id="secAlert"></div><div class="btnrow"><button class="btn sm" id="clearAlertBtn">✖ Очистить</button></div></section>
+ 
+  <section id="graphSec" class="hidden"><h2>📈 Графики</h2>
+    <div class="card">
+      <div class="row"><span class="sub">🌡 Тренды температур</span><button class="btn sm" id="gLoadBtn">📥 история</button></div>
+      <div class="row" style="margin-top:6px">
+        <input type="date" id="gDate" class="gdate">
+        <button class="btn sm" id="gDayBtn">📅 показать</button>
+        <button class="btn sm" id="gLiveBtn">⟲ сейчас</button>
+      </div>
+      <canvas id="gTemp"></canvas>
+      <div id="gTempChecks" class="gchips"></div>
+    </div>
+    <div class="card">
+      <div class="row"><span class="sub">₪ Работа выходов</span></div>
+      <canvas id="gOut"></canvas>
+      <div id="gOutChecks" class="gchips"></div>
+    </div>
+  </section>
+
+
+
+ <section id="alertSec" class="hidden"><h2>⚠ Извещения</h2><div id="secAlert"></div><div class="btnrow"><button class="btn sm" id="clearAlertBtn">✖ Очистить</button></div></section>
 
   <section id="cfgSec" class="hidden"><h2>🛠 Настройка контроллера</h2>
     <div class="card">
@@ -512,7 +555,10 @@ body.dark .temp.flash { color: #ff3b30 !important; }
         <button class="btn sm cfgtab" data-t="I">⎆ Входы</button>
         <button class="btn sm cfgtab" data-t="T">🌡 Датчики</button>
         <button class="btn sm cfgtab" data-t="O">₪ Выходы</button>
-      </div>
+    
+
+
+	</div>
       <div id="cfgEls" class="cfgels"></div>
       <div id="cfgCard"></div>
       <div class="btnrow right"><button class="btn sm" id="cfgCloseBtn">&#10005; Закрыть</button></div>
@@ -542,7 +588,7 @@ function getSet(){
     host: localStorage.getItem(LS+'host') || 'm9.wqtt.ru',
     port: localStorage.getItem(LS+'port') || '18527',
     user: localStorage.getItem(LS+'user') || 'u_ALCuser',
-    pass: localStorage.getItem(LS+'pass') || 'u_ALCuser',
+    pass: localStorage.getItem(LS+'pass') || '',
     prefix: (function(){ var v = localStorage.getItem(LS+'prefix'); return (v === null || v.trim() === '') ? 'ALC' : v.trim(); })()
   };
 }
@@ -920,6 +966,15 @@ function num(v){ var n=parseFloat(v); return isNaN(n)?0:n; }
 
 function handle(key,msg){
   var m;
+  
+  if(key==='Chunk'){tlogParseChunk(msg);return;}
+  if(key==='Chkend'){tlogOnNames();return;}
+  var lm;
+  if(lm=key.match(/^TempT(\d+)$/)) tlogLiveTemp(+lm[1],num(msg));
+  if(lm=key.match(/^Out(\d+)$/))   tlogLiveOut(+lm[1],msg==='1'?1:0);
+  if(key.indexOf('NmT')===0||key.indexOf('NmOut')===0) tlogOnNames();
+
+  
  // if(key==='Online'){ pub('Stat',0); return; }
 if(key==='DevName'){
   S.dev.name = msg; // только то, что прислал контроллер
@@ -1697,12 +1752,375 @@ document.getElementById('cfgBtn').addEventListener('click',function(){ cfgShow(!
   })(tabs[i]);
 })();
 cfgStat('подключитесь — настройка недоступна');
-
+/*
 if ('serviceWorker' in navigator) {
   navigator.serviceWorker.register('./sw.js', { scope: '/' })
     .then(reg => console.log('SW зарегистрирован, scope:', reg.scope))
     .catch(err => console.error('Ошибка регистрации:', err));
 }
+ */
+ 
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+'use strict';
+/* ============ ГРАФИКИ ТЕЛЕМЕТРИИ v2: онлайн + локальная история ============ */
+var TLOGC=['#e6194b','#2e9e3a','#4363d8','#f58231','#911eb4','#0097a7','#d81b60','#7cb342'];
+var tlogRows=[], tlogNt=0, tlogSelT=null, tlogSelO=null;
+var tlogLiveT={}, tlogLiveO={};               // последние живые значения
+var tlogViewDay=null;                          // null = «сейчас», иначе 'YYYY-MM-DD'
+var tlogLastLiveTs=0, tlogLastLiveSig='';
+var tlogNameTmr=0;
+
+function tlogPad(n){ return (n<10?'0':'')+n; }
+function tlogDayStr(ts){
+  var d=new Date(ts*1000);
+  return d.getUTCFullYear()+'-'+tlogPad(d.getUTCMonth()+1)+'-'+tlogPad(d.getUTCDate());
+}
+function tlogDayToTs(day){ var p=day.split('-'); return Date.UTC(+p[0],+p[1]-1,+p[2])/1000; }
+function tlogNowTs(){   // «локальное время в формате unix» — ровно как пишет контроллер
+  return Math.floor(Date.now()/1000)-new Date().getTimezoneOffset()*60;
+}
+function tlogSKey(day){ return LS+'tl_'+(S.pfx||'X')+'_'+day; }
+
+/* ---------- локальная копилка истории (по дням, до 7 дней) ---------- */
+function tlogStoreAppend(day,lines){
+  try{
+    var old=localStorage.getItem(tlogSKey(day))||'';
+    var seen={};
+    old.split('\n').forEach(function(l){ var t=parseInt(l,10); if(t) seen[t]=1; });
+    var add=[];
+    lines.forEach(function(l){ var t=parseInt(l,10); if(t&&!seen[t]) add.push(l); });
+    if(!add.length) return;
+    var all=(old?old.split('\n'):[]).concat(add);
+    all.sort(function(a,b){ return parseInt(a,10)-parseInt(b,10); });
+    if(all.length>3000) all=all.slice(all.length-3000);
+    localStorage.setItem(tlogSKey(day), all.join('\n'));
+  }catch(e){}
+}
+function tlogStorePrune(){
+  try{
+    var today=tlogDayStr(tlogNowTs()), lim=(LS+'tl_').length, kill=[];
+    for(var i=0;i<localStorage.length;i++){
+      var k=localStorage.key(i);
+      if(k&&k.indexOf(LS+'tl_')===0){
+        var rest=k.substr(lim), p=rest.indexOf('_');
+        if(p<0) continue;
+        var day=rest.substr(p+1);
+        if(/^\d{4}-\d{2}-\d{2}$/.test(day) && (tlogDayToTs(today)-tlogDayToTs(day))>7*86400) kill.push(k);
+      }
+    }
+    kill.forEach(function(k){ localStorage.removeItem(k); });
+  }catch(e){}
+}
+
+/* ---------- имена (для легенды, в т.ч. при просмотре прошлых дней) ---------- */
+var tlogNames={T:{},O:{}}, tlogNamesPfx=null;
+function tlogNamesGet(){
+  if(tlogNamesPfx!==S.pfx){
+    try{ tlogNames=JSON.parse(localStorage.getItem(LS+'gNm_'+(S.pfx||'X'))||'null')||{T:{},O:{}}; }
+    catch(e){ tlogNames={T:{},O:{}}; }
+    tlogNamesPfx=S.pfx;
+  }
+  return tlogNames;
+}
+function tlogTName(i){ var nm=tlogNamesGet(); if(S.T[i]&&S.T[i].name) return i+'. '+S.T[i].name; if(nm.T[i]) return i+'. '+nm.T[i]; return 'Датчик '+i; }
+function tlogOName(i){ var nm=tlogNamesGet(); if(S.O[i]&&S.O[i].name) return i+'. '+S.O[i].name; if(nm.O[i]) return i+'. '+nm.O[i]; return 'Выход '+i; }
+function tlogOnNames(){
+  clearTimeout(tlogNameTmr);
+  tlogNameTmr=setTimeout(function(){
+    var nm=tlogNamesGet(), ch=false, n;
+    for(n in S.T){ var v=+n; if(S.T[n].name&&nm.T[v]!==S.T[n].name){nm.T[v]=S.T[n].name;ch=true;} }
+    for(n in S.O){ var v=+n; if(S.O[n].name&&nm.O[v]!==S.O[n].name){nm.O[v]=S.O[n].name;ch=true;} }
+    if(ch){ try{ localStorage.setItem(LS+'gNm_'+(S.pfx||'X'),JSON.stringify(nm)); }catch(e){} }
+    tlogBuildChecks(); tlogDrawAll();
+  },400);
+}
+
+/* ---------- разбор строк формата unix,o1..o4,t1..tN ---------- */
+function tlogParseLine(line){
+  var p=line.split(','); if(p.length<2) return null;
+  var ts=parseInt(p[0],10); if(!ts||ts<1000000000) return null;
+  var o=[],t=[];
+  for(var i=1;i<=4;i++) o.push(p[i]==='1'?1:0);
+  for(var i=5;i<p.length;i++){ var v=parseFloat(p[i]); t.push(isNaN(v)?null:v); }
+  return {ts:ts,o:o,t:t};
+}
+function tlogRowsAdd(r){
+  tlogRows.push(r);
+  if(r.t.length>tlogNt) tlogNt=r.t.length;
+  tlogRows.sort(function(a,b){ return a.ts-b.ts; });
+  var seen={},rows=[];
+  tlogRows.forEach(function(x){ if(!seen[x.ts]){seen[x.ts]=1;rows.push(x);} });
+  tlogRows=rows;
+}
+function tlogParseChunk(msg){          // пачки от контроллера → график + копилка
+  var byDay={};
+  msg.split('\n').forEach(function(line){
+    line=line.trim(); if(!line) return;
+    var r=tlogParseLine(line); if(!r) return;
+    var d=tlogDayStr(r.ts);
+    (byDay[d]=byDay[d]||[]).push(line);
+    if(tlogViewDay===null) tlogRowsAdd(r);
+  });
+  for(var d in byDay) tlogStoreAppend(d,byDay[d]);
+  tlogBuildChecks(); tlogDrawAll();
+}
+
+/* ---------- живые данные с MQTT ---------- */
+function tlogLiveTemp(n,v){ if(v>-100) tlogLiveT[n]=v; tlogLiveMaybeRow(false); }
+function tlogLiveOut(n,v){ tlogLiveO[n]=v?1:0; tlogLiveMaybeRow(true); }
+function tlogLiveMaybeRow(force){
+  var nt=0,k;
+  for(k in tlogLiveT) if(+k>nt) nt=+k;
+  if(!nt) return;
+  var o=['0','0','0','0'];
+  for(var i=1;i<=4;i++) if(tlogLiveO[i]!==undefined) o[i-1]=String(tlogLiveO[i]);
+  var sig=o.join('')+'|';
+  for(i=1;i<=nt;i++) sig+=(tlogLiveT[i]!==undefined)?tlogLiveT[i].toFixed(1)+',':',';
+  var ts=tlogNowTs();
+  if(ts-tlogLastLiveTs<(force?3:30)) return;   // темп: минимум 30 с, при смене выхода — 3 с
+  if(sig===tlogLastLiveSig) return;
+  tlogLastLiveTs=ts; tlogLastLiveSig=sig;
+  var line=ts+','+o.join(',');
+  for(i=1;i<=nt;i++){ line+=','; if(tlogLiveT[i]!==undefined) line+=tlogLiveT[i].toFixed(1); }
+  if(tlogViewDay===null){ var r=tlogParseLine(line); if(r) tlogRowsAdd(r); }
+  tlogStoreAppend(tlogDayStr(ts),[line]);
+  tlogBuildChecks(); tlogDrawAll();
+}
+setInterval(function(){ tlogLiveMaybeRow(false); },60000);
+
+/* ---------- выбор датчиков/выходов (с памятью) ---------- */
+function tlogSel(k,n){
+  var s=(k==='T')?tlogSelT:tlogSelO;
+  if(!s){
+    try{ s=JSON.parse(localStorage.getItem(LS+'g'+k+(S.pfx||''))||'null'); }catch(e){ s=null; }
+    if(!s||typeof s.length!=='number') s=[];
+    if(k==='T') tlogSelT=s; else tlogSelO=s;
+  }
+  while(s.length<n) s.push(true);
+  return s;
+}
+function tlogSaveSel(k){ try{ localStorage.setItem(LS+'g'+k+(S.pfx||''),JSON.stringify(k==='T'?tlogSelT:tlogSelO)); }catch(e){} }
+
+function tlogBuildChecks(){
+  var boxT=document.getElementById('gTempChecks'), boxO=document.getElementById('gOutChecks');
+  if(!boxT||!boxO) return;
+  var nt=tlogNt,k;
+  for(k in S.T){ var v=+k; if(v>nt) nt=v; }
+  if(nt<1) nt=1;
+  tlogChipRow(boxT,'T',nt,tlogTName);
+  tlogChipRow(boxO,'O',4,tlogOName);
+}
+function tlogChipRow(box,k,n,nameFn){
+  var sel=tlogSel(k,n);
+  box.innerHTML='';
+  for(var i=0;i<n;i++){
+    (function(i){
+      var c=document.createElement('span');
+      c.className='gchip';
+      var col=TLOGC[i%TLOGC.length];
+      c.innerHTML='<span class="gdot" style="background:'+col+'"></span>'+nameFn(i+1);
+      c.style.border='1px solid '+col;
+      if(!sel[i]) c.classList.add('off');
+      c.addEventListener('click',function(){
+        sel[i]=!sel[i];
+        c.classList.toggle('off',!sel[i]);
+        tlogSaveSel(k);
+        tlogDrawAll();
+      });
+      box.appendChild(c);
+    })(i);
+  }
+}
+
+/* ---------- отрисовка ---------- */
+function tlogCtx(id){
+  var cv=document.getElementById(id); if(!cv) return null;
+  var dpr=window.devicePixelRatio||1;
+  var w=cv.clientWidth||300;
+  var h=parseFloat(getComputedStyle(cv).height)||200;
+  cv.width=Math.round(w*dpr); cv.height=Math.round(h*dpr);
+  cv.style.height=h+'px';
+  var ctx=cv.getContext('2d');
+  ctx.setTransform(dpr,0,0,dpr,0,0);
+  return {ctx:ctx,w:w,h:h};
+}
+function tlogTheme(){
+  var dark=document.body.classList.contains('dark');
+  return {text:dark?'#9aa7b5':'#5a6572', grid:dark?'#2a323d':'#eceff3'};
+}
+function tlogNiceStep(span){
+  var cand=[60,300,900,1800,3600,7200,10800,21600,43200,86400];
+  for(var i=0;i<cand.length;i++) if(span/cand[i]<=8) return cand[i];
+  return Math.ceil(span/8);
+}
+function tlogTL(ts,withDate){
+  var d=new Date(ts*1000);
+  var t=tlogPad(d.getUTCHours())+':'+tlogPad(d.getUTCMinutes());
+  return withDate?(tlogPad(d.getUTCDate())+'.'+tlogPad(d.getUTCMonth()+1)+' '+t):t;
+}
+function tlogXGrid(ctx,X,t0,t1,W,H,Tm,Bm,th){
+  var step=tlogNiceStep(t1-t0);
+  var withDate=(t1-t0)>86400;
+  var ts0=Math.ceil(t0/step)*step;
+  ctx.font='11px system-ui'; ctx.textAlign='center';
+  for(var ts=ts0;ts<=t1;ts+=step){
+    var x=X(ts);
+    ctx.strokeStyle=th.grid; ctx.beginPath(); ctx.moveTo(x,Tm); ctx.lineTo(x,H-Bm); ctx.stroke();
+    ctx.fillText(tlogTL(ts,withDate),x,H-6);
+  }
+}
+function tlogNoData(ctx,W,H,th){
+  ctx.fillStyle=th.text; ctx.font='13px system-ui'; ctx.textAlign='left';
+  ctx.fillText(tlogViewDay?('Нет данных за '+tlogViewDay):'Нет данных — нажмите «история»',10,H/2);
+}
+
+function tlogDrawTemp(){
+  var C=tlogCtx('gTemp'); if(!C) return;
+  var ctx=C.ctx, W=C.w, H=C.h, th=tlogTheme();
+  var L=36,R=10,Tm=10,Bm=20;
+  ctx.clearRect(0,0,W,H);
+  var sel=tlogSel('T',Math.max(tlogNt,1)), n=tlogRows.length, series=[],i,j;
+  for(i=0;i<tlogNt&&n;i++){
+    if(!sel[i]) continue;
+    var pts=[];
+    for(j=0;j<n;j++){
+      var v=tlogRows[j].t[i];
+      if(v!==undefined&&v!==null) pts.push([tlogRows[j].ts,v]);
+    }
+    if(pts.length) series.push({i:i,pts:pts});
+  }
+  if(!series.length){ tlogNoData(ctx,W,H,th); return; }
+  var min=Infinity,max=-Infinity;
+  series.forEach(function(s){ s.pts.forEach(function(p){ if(p[1]<min)min=p[1]; if(p[1]>max)max=p[1]; }); });
+  if(max-min<4){ var c=(max+min)/2; min=c-2; max=c+2; }
+  min=Math.floor(min)-0.5; max=Math.ceil(max)+0.5;
+  var t0=tlogRows[0].ts, t1=tlogRows[n-1].ts;
+  if(t1<=t0) t1=t0+600;
+  function X(ts){ return L+(ts-t0)/(t1-t0)*(W-L-R); }
+  function Y(v){ return Tm+(max-v)/(max-min)*(H-Tm-Bm); }
+  ctx.font='11px system-ui';
+  for(var g=0;g<=4;g++){
+    var vv=min+(max-min)*g/4, y=Y(vv);
+    ctx.strokeStyle=th.grid; ctx.beginPath(); ctx.moveTo(L,y); ctx.lineTo(W-R,y); ctx.stroke();
+    ctx.fillStyle=th.text; ctx.textAlign='right'; ctx.fillText(vv.toFixed(1),L-4,y+4);
+  }
+  tlogXGrid(ctx,X,t0,t1,W,H,Tm,Bm,th);
+  series.forEach(function(s){
+    ctx.strokeStyle=TLOGC[s.i%TLOGC.length]; ctx.lineWidth=2;
+    ctx.beginPath();
+    s.pts.forEach(function(p,k){
+      var x=X(p[0]), y=Y(p[1]);
+      if(!k) ctx.moveTo(x,y); else ctx.lineTo(x,y);
+    });
+    ctx.stroke();
+    if(s.pts.length===1){
+      ctx.fillStyle=ctx.strokeStyle;
+      ctx.beginPath(); ctx.arc(X(s.pts[0][0]),Y(s.pts[0][1]),3,0,6.3); ctx.fill();
+    }
+  });
+}
+
+function tlogDrawOut(){
+  var C=tlogCtx('gOut'); if(!C) return;
+  var ctx=C.ctx, W=C.w, H=C.h, th=tlogTheme();
+  var L=36,R=10,Tm=10,Bm=20;
+  ctx.clearRect(0,0,W,H);
+  var sel=tlogSel('O',4), n=tlogRows.length, series=[],i,j;
+  for(i=0;i<4&&n;i++){
+    if(!sel[i]) continue;
+    var pts=[];
+    for(j=0;j<n;j++) pts.push([tlogRows[j].ts,tlogRows[j].o[i]]);
+    series.push({i:i,pts:pts});
+  }
+  function Y(v){ return Tm+(1-v)*(H-Tm-Bm); }
+  if(!series.length){ tlogNoData(ctx,W,H,th); return; }
+  var t0=tlogRows[0].ts, t1=tlogRows[n-1].ts;
+  if(t1<=t0) t1=t0+600;
+  function X(ts){ return L+(ts-t0)/(t1-t0)*(W-L-R); }
+  ctx.font='11px system-ui';
+  [[0,'off'],[1,'on']].forEach(function(a){
+    var y=Y(a[0]);
+    ctx.strokeStyle=th.grid; ctx.beginPath(); ctx.moveTo(L,y); ctx.lineTo(W-R,y); ctx.stroke();
+    ctx.fillStyle=th.text; ctx.textAlign='right'; ctx.fillText(a[1],L-4,y+4);
+  });
+  tlogXGrid(ctx,X,t0,t1,W,H,Tm,Bm,th);
+  series.forEach(function(s){
+    ctx.strokeStyle=TLOGC[s.i%TLOGC.length]; ctx.lineWidth=2;
+    ctx.beginPath();
+    var prev=null;
+    s.pts.forEach(function(p){
+      var x=X(p[0]), y=Y(p[1]);
+      if(prev===null) ctx.moveTo(x,y); else ctx.lineTo(x,Y(prev));
+      ctx.lineTo(x,y);
+      prev=p[1];
+    });
+    ctx.stroke();
+  });
+}
+function tlogDrawAll(){ tlogDrawTemp(); tlogDrawOut(); }
+
+/* ---------- просмотр: «сейчас» и по датам ---------- */
+function tlogFillFromFile(txt){
+  txt.split('\n').forEach(function(line){
+    line=line.trim(); if(!line) return;
+    var r=tlogParseLine(line);
+    if(r){ tlogRowsAdd(r); }
+  });
+}
+function tlogShowLive(){
+  tlogViewDay=null; tlogRows=[]; tlogNt=0;
+  tlogFillFromFile(localStorage.getItem(tlogSKey(tlogDayStr(tlogNowTs())))||'');
+  tlogBuildChecks(); tlogDrawAll();
+}
+function tlogLoadDay(day){
+  if(!/^\d{4}-\d{2}-\d{2}$/.test(day)) return;
+  tlogViewDay=day; tlogRows=[]; tlogNt=0;
+  tlogFillFromFile(localStorage.getItem(tlogSKey(day))||'');
+  tlogBuildChecks(); tlogDrawAll();
+}
+
+/* ---------- кнопки ---------- */
+document.getElementById('gLoadBtn').addEventListener('click',function(){
+  if(!connected||!client){ log('\u2716 нет подключения'); return; }
+  tlogViewDay=null; tlogRows=[]; tlogNt=0;
+  pub('Chunk','1');
+  log('→ запрос истории телеметрии');
+});
+document.getElementById('gDayBtn').addEventListener('click',function(){
+  var d=document.getElementById('gDate').value;
+  if(d) tlogLoadDay(d);
+});
+document.getElementById('gLiveBtn').addEventListener('click',tlogShowLive);
+
+/* ---------- показ секции при подключении ---------- */
+(function(){
+  var old=updDevStatus;
+  window.updDevStatus=function(){
+    old();
+    var s=document.getElementById('graphSec');
+    if(s&&!s.classList.contains('hidden')&&!tlogViewDay&&tlogRows.length===0) tlogShowLive();
+    if(s) s.classList.toggle('hidden',!connected);
+  };
+})();
+
+document.getElementById('gDate').value=tlogDayStr(tlogNowTs());
+tlogStorePrune();
+window.addEventListener('resize',tlogDrawAll);
+
 </script>
 
 </body>
