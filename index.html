@@ -541,9 +541,10 @@ body.dark .gdate{background:#1a212b;color:#e4e9ef;border-color:#39434f}
 <section id="graphSec" class="hidden"><h2>📈 Графики</h2>
   <div class="card">
 <div class="row" style="gap:6px;margin-bottom:6px">
-<span class="sub">🌡</span><input type="date" id="gDate" class="gdate" style="flex:0 0 120px;min-width:100px" onchange="tlogPickDay(this.value)">
-  <button class="btn sm" id="gLoadBtn" style="margin-left:auto">📥 история</button>
-  <button class="btn sm" id="gLiveBtn">⟲ сейчас</button>
+
+<input type="date" id="gDate" class="gdate" style="flex:0 0 120px;min-width:80px" onchange="tlogPickDay(this.value)">
+  <button class="btn sm" id="gLoadBtn" style="margin-left:auto">📥история</button>
+  <button class="btn sm" id="gLiveBtn">⟲сейчас</button>
 </div>
     <canvas id="gTemp"></canvas>
     <div id="gTempChecks" class="gchips"></div>
@@ -2124,10 +2125,30 @@ function tlogDrawOut(){
   tlogXGrid(ctx,X,t0,t1,W,H,Tm,Bm,th);
   ctx.save();                                              // обрезка
   ctx.beginPath(); ctx.rect(L,Tm,W-L-R,H-Tm-Bm); ctx.clip();
+ 
+
+ var y0=Y(0);                                             // нижняя ось = «off»
   series.forEach(function(s){
-    ctx.strokeStyle=TLOGC[s.i%TLOGC.length]; ctx.lineWidth=2;
+    var col=TLOGC[s.i%TLOGC.length];
+    // полупрозрачная заливка под ступенькой
     ctx.beginPath();
-    var prev=null;
+    var prev=null, firstX=0;
+    s.pts.forEach(function(p){
+      var x=X(p[0]), y=Y(p[1]);
+      if(prev===null){ ctx.moveTo(x,y); firstX=x; }
+      else ctx.lineTo(x,Y(prev));
+      ctx.lineTo(x,y);
+      prev=p[1];
+    });
+    ctx.lineTo(X(s.pts[s.pts.length-1][0]), y0);           // вниз к нижней оси
+    ctx.lineTo(firstX, y0);                                // назад к началу
+    ctx.closePath();
+    ctx.fillStyle=col+'55';                                // '55' = прозрачность ~1/3
+    ctx.fill();
+    // поверх — сама линия
+    ctx.strokeStyle=col; ctx.lineWidth=2;
+    ctx.beginPath();
+    prev=null;
     s.pts.forEach(function(p){
       var x=X(p[0]), y=Y(p[1]);
       if(prev===null) ctx.moveTo(x,y); else ctx.lineTo(x,Y(prev));
@@ -2136,7 +2157,8 @@ function tlogDrawOut(){
     });
     ctx.stroke();
   });
-  ctx.restore();
+ 
+ ctx.restore();
 }
 
 
