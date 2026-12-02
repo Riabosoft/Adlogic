@@ -10,20 +10,8 @@
 
 <link rel="icon" href="./favicon.ico" type="image/x-icon">
 <link rel="apple-touch-icon" href="./apple-touch-icon.png" sizes="180x180">
-
-/* Размер окна графиков */
-#gTemp { height: 200px; }
-#gOut  { height: 110px; }
-
-@media (max-width: 480px) {
-  #gTemp { height: 150px; }
-  #gOut  { height: 70px; }
-}
+	
 <style>
-
-
-
-
 /*<script src="https://unpkg.com/mqtt@4.3.7/dist/mqtt.min.js"></script>*/
 
 /* ==========================================
@@ -489,6 +477,15 @@ body.dark .gchip{background:#2e3846;color:#e4e9ef}
 .gdate{flex:1;min-width:0;border:1px solid #c9d1da;border-radius:7px;padding:5px 8px;font-size:13px;background:#fff;color:#222}
 body.dark .gdate{background:#1a212b;color:#e4e9ef;border-color:#39434f}
 
+
+/* Размер окна графиков */
+#gTemp { height: 200px; }
+#gOut  { height: 110px; }
+
+@media (max-width: 480px) {
+  #gTemp { height: 150px; }
+  #gOut  { height: 70px; }
+}
 
 </style>
 
