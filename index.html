@@ -880,7 +880,7 @@ function connect(){
 
   if(typeof mqtt === 'undefined'){connecting = false;log('✖ библиотека mqtt.js не загрузилась');return;}
   var s = getSet();if(!s.host || !s.port){connecting = false;log('✖ укажите брокер и порт');return;}
- var pfx = document.getElementById('prefix').value.trim();if(pfx) S.pfx = pfx;log('→ connect: S.pfx =', S.pfx);
+ var pfx = document.getElementById('prefix').value.trim();if(pfx) S.pfx = pfx;
 
   if(client){
     try{ client.disconnect(); } catch(e){}
@@ -1996,7 +1996,11 @@ function tlogPickDay(v){
 // включён ли выход n (1..4): CONFREG.O[n].Mod=3 → отключен
 function tlogOutOn(n){
   var c = CONFREG.O && CONFREG.O[n];
-  return c ? (+c.Mod !== 3) : true;   // конфиг ещё не пришёл — считаем включённым
+  if(c) return (+c.Mod !== 3);
+  if(!S.O) return false;
+  var o = S.O[n];
+  if(!o) return false;
+  return (typeof o === 'object') ? ('name' in o) : true;
 }
 
 function applyVis(){
