@@ -712,8 +712,15 @@ function renderCtrls(){
 
 
 
-function clearUI(){
+ function clearUI(){
   S.T={}; S.I={}; S.O={}; S.alerts=[]; S.lastRx=0; S.pfx=null;
+  // сброс графиков телеметрии — тренды прошлого контроллера не должны переживать смену
+  tlogRows=[]; tlogNt=0;
+  tlogLiveT={}; tlogLiveO={};
+  tlogLastLiveTs=0; tlogLastLiveSig='';
+  tlogViewDay=null; tlogOff=0; tlogSpan=0;
+  if(window.tlogBuildChecks) tlogBuildChecks();
+  if(window.tlogDrawAll) tlogDrawAll();
   if(window.cfgReset) cfgReset();
   ['secT','secI','secO'].forEach(function(id){
     document.getElementById(id).innerHTML='<span class="placeholder">НЕ ПОДКЛЮЧЕНЫ...</span>';
@@ -1984,13 +1991,19 @@ function tlogPickDay(v){
   tlogOff = 0;
   tlogLoadDay(v);
 }
-// включён ли выход n (1..4)
-// включён ли выход n (1..4): Mod=3 → отключен
+
+// включён ли выход n (1..4): CONFREG.O[n].Mod=3 → отключен
 function tlogOutOn(n){
-  var o = S.O && S.O[n];
-  return o ? (+o.Mod !== 3) : true;   // конфиг не пришёл — считаем включённым
+  var c = CONFREG.O && CONFREG.O[n];
+  return c ? (+c.Mod !== 3) : true;   // конфиг ещё не пришёл — считаем включённым
 }
 
+function applyVis(){
+  var n, di, doo;
+  for(n in S.I){ di=CONFREG.I[n]; S.I[n].ref.style.display=(di&&num(di.Type)===2)?'none':''; }
+  for(n in S.O){ doo=CONFREG.O[n]; S.O[n].ref.style.display=(doo&&num(doo.Mod)===3)?'none':''; }
+  if(window.tlogApplyOutVis) tlogApplyOutVis();   // ← синхронизировать график
+}
 
 function tlogApplyOutVis(){
   var allOff = [1,2,3,4].every(function(i){ return !tlogOutOn(i); });
@@ -2186,11 +2199,11 @@ document.getElementById('gLoadBtn').addEventListener('click',function(){
 });
 
 document.getElementById('gLiveBtn').addEventListener('click',tlogShowLive);
-
+/*
 document.getElementById('gDate').addEventListener('change',function(){
   tlogPickDay(this.value);
 });
-
+*/
 /* ---------- показ секции при подключении ---------- */
 (function(){
   var old=updDevStatus;
