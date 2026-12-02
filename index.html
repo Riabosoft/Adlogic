@@ -537,24 +537,24 @@ body.dark .gdate{background:#1a212b;color:#e4e9ef;border-color:#39434f}
   <section><h2>⎆ Входы</h2><div id="secI"><span class="placeholder">⎆ ожидание данных…</span></div></section>
   <section><h2>₪ Выходы</h2><div id="secO"><span class="placeholder">₪ ожидание данных…</span></div></section>
  
-  <section id="graphSec" class="hidden"><h2>📈 Графики</h2>
-    <div class="card">
-      <div class="row"><span class="sub">🌡 Температура</span><button class="btn sm" id="gLoadBtn">📥 история</button></div>
-      <div class="row" style="margin-top:6px">
-        <input type="date" id="gDate" onchange="tlogPickDay(this.value)">
-        <button class="btn sm" id="gLiveBtn">⟲ сейчас</button>
-      </div>
-      <canvas id="gTemp"></canvas>
-      <div id="gTempChecks" class="gchips"></div>
-    </div>
-    <div class="card">
-      <div class="row"><span class="sub">₪ Работа выходов</span></div>
-      <canvas id="gOut"></canvas>
-      <div id="gOutChecks" class="gchips"></div>
-    </div>
-  </section>
-
-
+	
+<section id="graphSec" class="hidden"><h2>📈 Графики</h2>
+  <div class="card">
+<div class="row" style="gap:6px;margin-bottom:6px">
+<span class="sub">🌡</span><input type="date" id="gDate" class="gdate" style="flex:0 0 120px;min-width:100px" onchange="tlogPickDay(this.value)">
+  <button class="btn sm" id="gLoadBtn" style="margin-left:auto">📥 история</button>
+  <button class="btn sm" id="gLiveBtn">⟲ сейчас</button>
+</div>
+    <canvas id="gTemp"></canvas>
+    <div id="gTempChecks" class="gchips"></div>
+  </div>
+  <div class="card">
+    <div class="row"><span class="sub">₪ Работа выходов</span></div>
+    <canvas id="gOut"></canvas>
+    <div id="gOutChecks" class="gchips"></div>
+  </div>
+</section>
+  
 
  <section id="alertSec" class="hidden"><h2>⚠ Извещения</h2><div id="secAlert"></div><div class="btnrow"><button class="btn sm" id="clearAlertBtn">✖ Очистить</button></div></section>
 
