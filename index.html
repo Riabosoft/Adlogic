@@ -460,7 +460,7 @@ body.dark header button.hdract{
 .temp.flash { color: #ff3b30 !important; }
 body.dark .temp.flash { color: #ff3b30 !important; }
 
-*footer, [class*="htmlkin"], [id$="banner"] { display: none !important; }*
+*footer, [class*="htmlkin"], [id$="banner"] { display: none !important; }
 
 
 /* ==========================================
@@ -998,9 +998,13 @@ function num(v){ var n=parseFloat(v); return isNaN(n)?0:n; }
 
 function handle(key,msg){
   var m;
-  
   if(key==='Chunk'){tlogParseChunk(msg);return;}
-  if(key==='Chkend'){tlogOnNames();return;}
+  if(key==='Chkend'){tlogReqDay=null; tlogOnNames(); return;}   //конец выгрузки
+  if(key==='TlogErr'){                                          //контроллер отклонил запрос
+    tlogReqDay=null;
+    toast('Контроллер отклонил запрос истории','#c0392b');
+    return;
+  } 
   var lm;
   if(lm=key.match(/^TempT(\d+)$/)) tlogLiveTemp(+lm[1],num(msg));
   if(lm=key.match(/^Out(\d+)$/))   tlogLiveOut(+lm[1],msg==='1'?1:0);
@@ -1814,6 +1818,30 @@ function tlogNowTs(){   // «локальное время в формате uni
 }
 function tlogSKey(day){ return LS+'tl_'+(S.pfx||'X')+'_'+day; }
 
+
+var tlogReqDay=null;                   //день, запрос которого уже в пути (YYYY-MM-DD)
+
+
+function tlogDayReq(d){                //'2026-12-03' → '261203' — формат для set/Chunk
+  var p=d.split('-'); return p[0].slice(2)+p[1]+p[2];
+}
+function tlogLoadDay(day){
+  tlogOff = 0;
+  if(!/^\d{4}-\d{2}-\d{2}$/.test(day)) return;
+  tlogViewDay=day; tlogRows=[]; tlogNt=0;
+  tlogFillFromFile(localStorage.getItem(tlogSKey(day))||'');
+  tlogBuildChecks(); tlogDrawAll();
+  //в хранилище этого дня нет — запрашиваем у контроллера
+  if(!tlogRows.length){
+    if(!connected||!client){ log('✖ нет подключения — история за '+day+' недоступна'); return; }
+    if(tlogReqDay===day) return;       //запрос уже в пути — не дублируем
+    tlogReqDay=day;
+    pub('Chunk',tlogDayReq(day));
+    log('→ запрос истории за '+day);
+  }
+}
+
+
 /* ---------- локальная копилка истории (по дням, до 7 дней) ---------- */
 function tlogStoreAppend(day,lines){
   try{
@@ -1830,6 +1858,7 @@ function tlogStoreAppend(day,lines){
   }catch(e){}
 }
 function tlogStorePrune(){
+  var TLOG_DAYS_CL=30;   //держите равным #define TLOG_DAYS прошивки (10 или 30 дней)
   try{
     var today=tlogDayStr(tlogNowTs()), lim=(LS+'tl_').length, kill=[];
     for(var i=0;i<localStorage.length;i++){
@@ -1838,7 +1867,7 @@ function tlogStorePrune(){
         var rest=k.substr(lim), p=rest.indexOf('_');
         if(p<0) continue;
         var day=rest.substr(p+1);
-        if(/^\d{4}-\d{2}-\d{2}$/.test(day) && (tlogDayToTs(today)-tlogDayToTs(day))>7*86400) kill.push(k);
+        if(/^\d{4}-\d{2}-\d{2}$/.test(day) && (tlogDayToTs(today)-tlogDayToTs(day))>TLOG_DAYS_CL*86400) kill.push(k);
       }
     }
     kill.forEach(function(k){ localStorage.removeItem(k); });
@@ -1885,14 +1914,14 @@ function tlogRowsAdd(r){
   tlogRows.forEach(function(x){ if(!seen[x.ts]){seen[x.ts]=1;rows.push(x);} });
   tlogRows=rows;
 }
-function tlogParseChunk(msg){          // пачки от контроллера → график + копилка
+function tlogParseChunk(msg){          //пачки от контроллера → график + копилка
   var byDay={};
   msg.split('\n').forEach(function(line){
     line=line.trim(); if(!line) return;
     var r=tlogParseLine(line); if(!r) return;
     var d=tlogDayStr(r.ts);
     (byDay[d]=byDay[d]||[]).push(line);
-    if(tlogViewDay===null) tlogRowsAdd(r);
+    if(tlogViewDay===null || d===tlogViewDay) tlogRowsAdd(r);  //живой режим ИЛИ открыт именно этот день
   });
   for(var d in byDay) tlogStoreAppend(d,byDay[d]);
   tlogBuildChecks(); tlogDrawAll();
@@ -2236,23 +2265,20 @@ function tlogFillFromFile(txt){
   });
 }
 function tlogShowLive(){
+  var gDate=document.getElementById('gDate');
+  if(gDate) gDate.value=tlogDayStr(tlogNowTs());   //поле даты = сегодня
   tlogOff = 0;
   tlogViewDay=null; tlogRows=[]; tlogNt=0;
   tlogFillFromFile(localStorage.getItem(tlogSKey(tlogDayStr(tlogNowTs())))||'');
-  tlogBuildChecks(); tlogDrawAll();
-}
-function tlogLoadDay(day){
-  tlogOff = 0;
-  if(!/^\d{4}-\d{2}-\d{2}$/.test(day)) return;
-  tlogViewDay=day; tlogRows=[]; tlogNt=0;
-  tlogFillFromFile(localStorage.getItem(tlogSKey(day))||'');
   tlogBuildChecks(); tlogDrawAll();
 }
 
 /* ---------- кнопки ---------- */
 document.getElementById('gLoadBtn').addEventListener('click',function(){
   if(!connected||!client){ log('\u2716 нет подключения'); return; }
+  document.getElementById('gDate').value=tlogDayStr(tlogNowTs());  //поле даты = сегодня
   tlogViewDay=null; tlogRows=[]; tlogNt=0;
+  tlogReqDay=null;
   pub('Chunk','1');
   log('→ запрос истории телеметрии');
 });
