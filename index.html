@@ -35,12 +35,19 @@ body{
    2. ШАПКА
    ========================================== */
 header{
-  position:sticky;top:0;z-index:10;
   display:flex;align-items:center;gap:10px;
   padding:8px 14px;
   background:#1e3a5f;color:#fff;
   box-shadow:0 2px 6px rgba(0,0,0,.2)
 }
+
+/* липкая зона: шапка + баннер состояния едут вместе */
+#topbar{position:sticky;top:0;z-index:50;background:#eef1f4}
+body.dark #topbar{background:#151a21}
+
+/* принудительное скрытие для режимов просмотра (не конфликтует с .hidden) */
+.viewoff{display:none!important}
+
 #devSel{
   flex:1;min-width:0;background:transparent;color:#fff;border:none;
   font-size:19px;font-weight:600;font-family:inherit;
@@ -498,16 +505,16 @@ body.dark .gdate{background:#1a212b;color:#e4e9ef;border-color:#39434f}
 
 </head>
 <body>
-<header>
-  <span id="connDot"></span>
-  <select id="devSel"></select>
-  <button id="statBtn" title="Обновить данные">&#128260;</button>
-  <button id="cfgBtn" title="Настройка контроллера">&#128736;&#65039;</button>
-  <button id="gearBtn" title="Настройки">&#9881;&#65039;</button>
-</header>
-
-<div id="toast"></div>
-<div id="devStatus" class="stoff">Контроллер: нет связи</div>
+<div id="topbar">
+  <header>
+    <span id="connDot"></span>
+    <select id="devSel"></select>
+    <button id="statBtn" title="Обновить данные">&#128260;</button>
+    <button id="cfgBtn" title="Настройки контроллера">&#128736;&#65039;</button>
+    <button id="gearBtn" title="Настройка связи">&#9881;&#65039;</button>
+  </header>
+  <div id="devStatus" class="stoff">Контроллер: нет связи</div>
+</div>
 
 <div id="settings">
   <h3>Ѻ Настройка связи с (MQTT)</h3>
@@ -567,9 +574,6 @@ body.dark .gdate{background:#1a212b;color:#e4e9ef;border-color:#39434f}
         <button class="btn sm cfgtab" data-t="I">⎆ Входы</button>
         <button class="btn sm cfgtab" data-t="T">🌡 Датчики</button>
         <button class="btn sm cfgtab" data-t="O">₪ Выходы</button>
-    
-
-
 	</div>
       <div id="cfgEls" class="cfgels"></div>
       <div id="cfgCard"></div>
@@ -583,6 +587,31 @@ body.dark .gdate{background:#1a212b;color:#e4e9ef;border-color:#39434f}
 var LS='adl_';
 var client=null, connected=false, subscribed='', connecting = false;
 var S={pfx:null, dev:{name:'ADLogic', ip:''}, T:{}, I:{}, O:{}, alerts:[], lastRx:0, statReq:0};
+
+
+
+/* ---------- режимы просмотра: main / cfg / set ---------- */
+var view='main';
+function showView(v){
+ view=v;
+  cfgOpenFlag=(v==='cfg');   //флаг всегда синхронен с экраном
+  var main=document.querySelector('main');
+  var secs=main.querySelectorAll('section');
+  document.getElementById('settings').classList.toggle('open', v==='set');
+  document.getElementById('gearBtn').classList.toggle('hdract', v==='set');
+  document.getElementById('cfgBtn').classList.toggle('hdract', v==='cfg');
+  document.getElementById('cfgSec').classList.toggle('hidden', v!=='cfg');   //← вот эта строка
+  if(v==='set'){
+    main.classList.add('viewoff');
+  } else {
+    main.classList.remove('viewoff');
+    for(var i=0;i<secs.length;i++){
+      if(secs[i].id==='cfgSec') continue;
+      secs[i].classList.toggle('viewoff', v!=='main');
+    }
+  }
+  window.scrollTo(0,0);
+}
 
 /* ---------- границы слайдеров (на каждый контроллер) ---------- */
 function slPfx(){
@@ -1281,14 +1310,12 @@ function addAlert(text) {
   }
 }
 
-/* ---------- инициализация ---------- */													  
+/* ---------- инициализация ---------- */
 document.getElementById('gearBtn').addEventListener('click',function(){
-  var on=document.getElementById('settings').classList.toggle('open');
-  this.classList.toggle('hdract',on);
+  showView(view==='set'?'main':'set');            //повторное нажатие — возврат на главную
 });
 document.getElementById('setCloseBtn').addEventListener('click',function(){
-  document.getElementById('settings').classList.remove('open');
-  document.getElementById('gearBtn').classList.remove('hdract');
+  showView('main');
 });
 document.getElementById('cfgCloseBtn').addEventListener('click',function(){
   if(window.cfgShow) cfgShow(false);
@@ -1303,23 +1330,19 @@ document.getElementById('connBtn').addEventListener('click',connect);
 document.getElementById('discBtn').addEventListener('click',disconnect);
 document.getElementById('clearLogBtn').addEventListener('click',function(){ document.getElementById('log').textContent=''; });
 
+
 document.getElementById('statBtn').addEventListener('click', function(){
+  showView('main');                               //главная — мониторинг + графики
   if(connected){
     var btn = this;
-
     btn.classList.add('hdract');
     clearTimeout(btn._act);
-
-    btn._act = setTimeout(function(){
-      btn.classList.remove('hdract');
-    }, 30000);
-
+    btn._act = setTimeout(function(){ btn.classList.remove('hdract'); }, 30000);
     pub('Stat', 0);
   } else {
     log('\u2716 нет подключения');
   }
 });
-
 
 document.getElementById('clearAlertBtn').addEventListener('click',function(){ S.alerts=[]; renderAlerts(); });
 var darkSw=document.getElementById('darkSw');
@@ -1328,6 +1351,8 @@ function applyTheme(){
   document.body.classList.toggle('dark',d);
   darkSw.checked=d;
 }
+
+
 darkSw.addEventListener('change',function(){
   localStorage.setItem(LS+'dark', darkSw.checked?'1':'0');
   applyTheme();
@@ -1360,54 +1385,90 @@ document.addEventListener('visibilitychange', function(){
     connect();
   }
 });
-setInterval(updDevStatus,1000);
+setInterval(function(){ updDevStatus(); },1000);
 </script>
 
 <script>
 'use strict';
 /* ---------- конфигуратор: настройка входов / датчиков / выходов ---------- */										 
+/* имя элемента из регистра конфигуратора; null, если имени ещё нет */
+
+/* ---------- кэш имён по контроллерам ---------- */
+var NAMES_KEY='adlNames_v1';
+var NAMES={};
+try{ NAMES=JSON.parse(localStorage.getItem(NAMES_KEY))||{}; }catch(e){ NAMES={}; }
+function namesStore(){ return NAMES[S.pfx]||(NAMES[S.pfx]={I:{},T:{},O:{}}); }
+function saveNames(){ try{ localStorage.setItem(NAMES_KEY, JSON.stringify(NAMES)); }catch(e){} }
+function rememberName(tab,n,o){
+  var v=null;
+  if(typeof o.Name==='string'&&o.Name.trim()) v=o.Name.trim();
+  else if(typeof o.Nm==='string'&&o.Nm.trim()) v=o.Nm.trim();
+  if(!v) return;
+  var st=namesStore();
+  if(st[tab][n]!==v){ st[tab][n]=v; saveNames(); }   //перезапись при изменении
+}
+
+
 var CONFREG={I:{},T:{},O:{}};
-var COND=[
- [0,'\u27AD \u27AD \u27AD далее'],
- [1,'\uD83D\uDD34 1й вход включен'],[2,'\uD83D\uDD34 2й вход включен'],[3,'\uD83D\uDD34 3й вход включен'],[4,'\uD83D\uDD34 4й вход включен'],
- [5,'\uD83D\uDEAB 1й вход выключен'],[6,'\uD83D\uDEAB 2й вход выключен'],[7,'\uD83D\uDEAB 3й вход выключен'],[8,'\uD83D\uDEAB 4й вход выключен'],
- [11,'\uD83C\uDF21\uFE0F 1 д.темп-ры'],[12,'\uD83C\uDF21\uFE0F 2 д.темп-ры'],[13,'\uD83C\uDF21\uFE0F 3 д.темп-ры'],[14,'\uD83C\uDF21\uFE0F 4 д.темп-ры'],
- [15,'\uD83C\uDF21\uFE0F 5 д.темп-ры'],[16,'\uD83C\uDF21\uFE0F 6 д.темп-ры'],[17,'\uD83C\uDF21\uFE0F 7 д.темп-ры'],[18,'\uD83C\uDF21\uFE0F 8 д.темп-ры'],
- [21,'\uD83D\uDEAB 1й выход выключен'],[22,'\uD83D\uDEAB 2й выход выключен'],[23,'\uD83D\uDEAB 3й выход выключен'],[24,'\uD83D\uDEAB 4й выход выключен']
-];
+var COND=[[0,'\u27AD \u27AD \u27AD далее']];
+
+function cfgItemName(tab,n){
+  var r=CONFREG[tab]&&CONFREG[tab][n];
+  if(r){
+    if(typeof r.Name==='string'&&r.Name.trim()) return r.Name.trim();
+    if(typeof r.Nm==='string'&&r.Nm.trim()) return r.Nm.trim();
+  }
+  var c=NAMES[S.pfx]&&NAMES[S.pfx][tab]&&NAMES[S.pfx][tab][n];
+  return (c&&String(c).trim())?String(c).trim():null;
+}
+
+
+
+
 function updCOND(){
-  var out=[[0,'\u27AD \u27AD \u27AD далее']], i, k;
+  var out=[[0,'➭ ➭ ➭ далее']], i, k, nm;
   function pres(reg,box,n){ return reg[n]!==undefined || box[n]!==undefined; }
+
   var anyI=false;
   for(i=1;i<=4;i++) if(pres(CONFREG.I,S.I,i)) anyI=true;
   if(anyI){
     for(i=1;i<=4;i++){
       if(!pres(CONFREG.I,S.I,i)) continue;
       if(CONFREG.I[i]&&num(CONFREG.I[i].Type)===2) continue;
-      out.push([i,'\uD83D\uDD34 '+i+'й Вход (актив)']);
-      out.push([i+4,'\uD83D\uDEAB '+i+'й Вход (выкл)']);
+      nm=cfgItemName('I',i);
+      out.push([i,   nm?('🇮🇳 '+i+'. '+nm+' (🔴 актив)'):('🔴 '+i+'й Вход (актив)')]);
+      out.push([i+4, nm?('🇮🇳 '+i+'. '+nm+' (🚫 выкл)'):('🚫 '+i+'й Вход (выкл)')]);
     }
   } else {
-    for(i=1;i<=4;i++){ out.push([i,'\uD83D\uDD34 '+i+'й Вход (актив)']); out.push([i+4,'\uD83D\uDEAB '+i+'й Вход (выкл)']); }
+    for(i=1;i<=4;i++){
+      out.push([i,'🔴 '+i+'й Вход (актив)']);
+      out.push([i+4,'🚫 '+i+'й Вход (выкл)']);
+    }
   }
- 
- var anyT=false;
-  for(i=1;i<=8;i++) if(pres(CONFREG.T,S.T,i)) out.push([10+i,'\uD83C\uDF21\uFE0F '+i+'й д.темп-ры']);
- 
- var anyO=false;
+
+  for(i=1;i<=8;i++) if(pres(CONFREG.T,S.T,i)){
+    nm=cfgItemName('T',i);
+    out.push([10+i, nm?('🌡️ '+i+'. '+nm):('🌡️ '+i+'й д.темп-ры')]);
+  }
+
+  var anyO=false;
   for(i=1;i<=4;i++) if(pres(CONFREG.O,S.O,i)) anyO=true;
   if(anyO){
     for(i=1;i<=4;i++){
       if(!pres(CONFREG.O,S.O,i)) continue;
       if(CONFREG.O[i]&&num(CONFREG.O[i].Mod)===3) continue;
-      out.push([20+i,'\uD83D\uDEAB '+i+'й Выход (выкл)']);
+      nm=cfgItemName('O',i);
+      out.push([20+i, nm?('Ⓠ '+i+'. '+nm+' (🚫 выкл)'):('🚫 '+i+'й Выход (выкл)')]);
     }
   } else {
-    for(i=1;i<=4;i++) out.push([20+i,'\uD83D\uDEAB '+i+'й Выход (выкл)']);
+    for(i=1;i<=4;i++) out.push([20+i,'🚫 '+i+'й Выход (выкл)']);
   }
+
   COND.length=0;
   for(k=0;k<out.length;k++) COND.push(out[k]);
 }
+
+
 var DWK=[[0,'💫 Ежедневно 24/7'],[1,'⚒ По будням'],[2,'🏳 По выходным']];
 var CFG={
  I:{t:'ConfI',els:[1,2,3,4],f:[
@@ -1474,15 +1535,22 @@ function cfgSync(){
   pub('ConfAll','0');
   cfgStat('конфигуратор: синхронизация…');
 }
+
+
 function cfgShow(open){
   cfgOpenFlag=open;
-  document.getElementById('cfgSec').classList.toggle('hidden',!open);
-  document.getElementById('cfgBtn').classList.toggle('hdract',open);
-  if(open){ cfgRender(); cfgSync(); if(connected&&client) cfgSend('Seln',cfgSel[cfgTab]); }
+  if(open){
+    showView('cfg');
+    cfgRender(); cfgSync();
+    if(connected&&client) cfgSend('Seln',cfgSel[cfgTab]);
+  } else {
+    showView('main');
+  }
 }
+
 function tparse(s){
   var o={}, i=0, n=s.length;
-  function skip(){ while(i<n && (s[i]===' '||s[i]==='\u0009'||s[i]===',')) i++; }
+  function skip(){ while(i<n && (s[i]===' '||s[i]==='\u0009'||s[i]===",")) i++; }
   skip();
   if(s[i]!=='{') return null;
   i++;
@@ -1519,6 +1587,7 @@ function tsplit(o){
   sp('NtTm','NtRun','NtEnd');
   sp('Tm','TmRun','TmEnd');
 }
+
 function cfgMsg(topic,payload){
   var i=topic.indexOf('/sent/'); if(i<0) return;
   if(topic.slice(0,i)!==S.pfx) return;
@@ -1533,13 +1602,17 @@ function cfgMsg(topic,payload){
   if(o&&typeof o==='object'){
     tsplit(o);
     var en=(o.Seln!==undefined)?num(o.Seln):cfgSel[tab];
-    CONFREG[tab][en]=o;
+    var r=CONFREG[tab][en];
+    if(!r) r=CONFREG[tab][en]={};
+    for(var k in o) r[k]=o[k];        //слияние: Name из первого сообщения не затирается
+    rememberName(tab,en,r);
     var d=cfgData[tab];
     for(var k in o) d[k]=o[k];
     updCOND(); applyVis();
     cfgRender();
   }
 }
+
 function mk(tag,cls,txt){
   var e=document.createElement(tag);
   if(cls) e.className=cls;
@@ -1761,7 +1834,9 @@ if(f.ty === 'sl'){
 window.cfgHook=cfgMsg;
 window.cfgReset=cfgReset;
 if(client) client.on('message',cfgHook);
+
 document.getElementById('cfgBtn').addEventListener('click',function(){ cfgShow(!cfgOpenFlag); });
+
 (function(){
   var tabs=document.querySelectorAll('.cfgtab');
   for(var i=0;i<tabs.length;i++)(function(b){
@@ -1781,20 +1856,6 @@ if ('serviceWorker' in navigator) {
 }
  */
  
-
-
-
-
-
-
-
-
-
-
-
-
-
-
 
 'use strict';
 /* ============ ГРАФИКИ ТЕЛЕМЕТРИИ v2: онлайн + локальная история ============ */
@@ -2308,6 +2369,6 @@ tlogStorePrune();
 window.addEventListener('resize',tlogDrawAll);
 
 </script>
-
+<script>window.onerror=function(m,u,l){alert('Ошибка: '+m+' строка '+l);};</script>
 </body>
 </html>
