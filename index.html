@@ -516,7 +516,7 @@ body.dark .gdate{background:#1a212b;color:#e4e9ef;border-color:#39434f}
     <span id="connDot"></span>
     <select id="devSel"></select>
     <button id="statBtn" title="Обновить данные">📱</button>
-    <button id="gearBtn" title="Настройка связи">🌐</button>
+    <button id="gearBtn" title="Настройка связи">🖧</button>
  <button id="cfgBtn" title="Настройки контроллера">🎚️</button>
   </header>
   <div id="devStatus" class="stoff">Контроллер: нет связи</div>
@@ -1448,8 +1448,8 @@ function updCOND(){
       if(!pres(CONFREG.I,S.I,i)) continue;
       if(CONFREG.I[i]&&num(CONFREG.I[i].Type)===2) continue;
       nm=cfgItemName('I',i);
-      out.push([i,   nm?('🇮🇳 '+i+'. '+nm+' (🔴 актив)'):('🔴 '+i+'й Вход (актив)')]);
-      out.push([i+4, nm?('🇮🇳 '+i+'. '+nm+' (🚫 выкл)'):('🚫 '+i+'й Вход (выкл)')]);
+      out.push([i,   nm?('Ⓘ '+i+'. '+nm+' (🔴 актив)'):('🔴 '+i+'й Вход (актив)')]);
+      out.push([i+4, nm?('Ⓘ '+i+'. '+nm+' (🚫 выкл)'):('🚫 '+i+'й Вход (выкл)')]);
     }
   } else {
     for(i=1;i<=4;i++){
