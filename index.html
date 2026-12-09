@@ -2025,14 +2025,17 @@ function tlogCtx(id){
   ctx.setTransform(dpr,0,0,dpr,0,0);
   return {ctx:ctx,w:w,h:h};
 }
-
 function tlogPickDay(v){
   if(!v){ tlogShowLive(); return; }
-  if(v === tlogDayStr(tlogNowTs())){ tlogShowLive(); return; }  // «сегодня» → живой режим
+  if(v === tlogDayStr(tlogNowTs())){ tlogShowLive(); return; }  //«сегодня» → живой режим
+  if(v > tlogDayStr(tlogNowTs())){                              //дата из будущего — не запрашиваем
+    tlogShowLive();
+    toast('Будущее ещё не наступило 🙂','#c0392b');
+    return;
+  }
   tlogOff = 0;
   tlogLoadDay(v);
 }
-
 // включён ли выход n (1..4): CONFREG.O[n].Mod=3 → отключен
 function tlogOutOn(n){
   var c = CONFREG.O && CONFREG.O[n];
