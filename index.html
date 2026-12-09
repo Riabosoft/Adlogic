@@ -430,6 +430,12 @@ body.dark .cfgtemp{color:#f5e6c8;}
 .cfgpair .cplab{white-space:nowrap;font-size:13px;width:auto;flex:none}
 .cfgpair input[type=time]{flex:1 1 88px;min-width:56px;padding:5px 6px}
 
+/*селекты конфигуратора: поменьше шрифт*/
+#cfgSec select{font-size:13px}
+#cfgSec select option{font-size:13px}
+@media (max-width:600px){
+  #cfgSec select{font-size:16px}   /*на телефоне не мельчим, чтобы iOS не зумил*/
+}
 /* ==========================================
    16. ДОПОЛНИТЕЛЬНЫЕ МЕЛОЧИ
    ========================================== */
@@ -1320,7 +1326,13 @@ document.getElementById('setCloseBtn').addEventListener('click',function(){
 document.getElementById('cfgCloseBtn').addEventListener('click',function(){
   if(window.cfgShow) cfgShow(false);
 });
-document.getElementById('devSel').addEventListener('change',function(){ selectCtrl(this.value); });
+document.getElementById('devSel').addEventListener('change',function(){ 
+  cfgShow(false);  //из конфигуратора — в мониторинг, если он был открыт
+selectCtrl(this.value); 
+});
+
+
+
 document.getElementById('addCtrlBtn').addEventListener('click',function(){
   var p=document.getElementById('prefix');
   p.value='';
