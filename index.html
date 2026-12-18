@@ -433,8 +433,11 @@ body.dark .cfgtemp{color:#f5e6c8;}
 /*селекты конфигуратора: поменьше шрифт*/
 #cfgSec select{font-size:14px}
 #cfgSec select option{font-size:13px}
-@media (max-width:600px){
-  #cfgSec select{font-size:16px}   /*на телефоне не мельчим, чтобы iOS не зумил*/
+  @media (max-width:600px){
+  #cfgSec select{font-size:12px}
+  #cfgSec select option{font-size:11px}
+}
+  
 }
 /* ==========================================
    16. ДОПОЛНИТЕЛЬНЫЕ МЕЛОЧИ
@@ -507,6 +510,35 @@ body.dark .gdate{background:#1a212b;color:#e4e9ef;border-color:#39434f}
 }
 
 
+
+/* ==========================================
+   14. СЛИЯНИЕ ВХОДОВ/ВЫХОДОВ В ОДИН БЛОК
+   ========================================== */
+#secI,#secO{background:#fff;border-radius:10px;box-shadow:0 1px 4px rgba(0,0,0,.08);padding:2px 4px}
+#secI .card,#secO .card{background:transparent;box-shadow:none;border-radius:0;margin:0;
+  padding:6px 8px;border-bottom:1px solid #e3e9f0}
+#secI .card:last-child,#secO .card:last-child{border-bottom:0}
+#secI .placeholder,#secO .placeholder{display:block;padding:10px 8px}
+body.dark #secI,body.dark #secO{background:#222a35;box-shadow:0 1px 4px rgba(0,0,0,.4)}
+body.dark #secI .card,body.dark #secO .card{border-bottom-color:#2d3846}
+
+/* ==========================================
+   15. СВОРАЧИВАНИЕ СЕКЦИЙ (память в localStorage)
+   ========================================== */
+main section.collapsed > *:not(h2){display:none}
+main section h2{cursor:pointer;user-select:none;-webkit-user-select:none}
+main section h2 .secArr{display:inline-block;width:1em;margin-right:4px;color:#8a97a5;
+  transition:transform .2s}
+main section.collapsed h2 .secArr{transform:rotate(-90deg)}
+
+/* ==========================================
+   16. НИЖНИЙ БАННЕР
+   ========================================== */
+#pgfoot{position:fixed;left:0;right:0;bottom:0;z-index:50;
+  padding:4px 10px;text-align:center;font-size:11px;letter-spacing:.4px;
+  color:#cfd8e3;background:rgba(30,58,95,.92)}
+main{padding-bottom:46px}
+#toast{width:max-content}
 </style>
 
 </head>
@@ -587,6 +619,9 @@ body.dark .gdate{background:#1a212b;color:#e4e9ef;border-color:#39434f}
     </div>
   </section>
 </main>
+
+<div id="toast"></div>
+<div id="pgfoot">Adlogic Control ©Anode 2026 Riabosoft@mail.ru</div>
 
 <script>
 'use strict';
@@ -864,6 +899,7 @@ function pub(key,val){
 
 function toast(msg,color){
   var el=document.getElementById('toast');
+  if(!el) return;  //элемента нет — тихо выходим, не роняем обработку
   el.textContent=msg; el.style.background=color||'#3fd94a';
   el.classList.add('show');
   clearTimeout(toast._t);
@@ -2379,6 +2415,33 @@ document.getElementById('gDate').addEventListener('change',function(){
 document.getElementById('gDate').value=tlogDayStr(tlogNowTs());
 tlogStorePrune();
 window.addEventListener('resize',tlogDrawAll);
+
+/* ---------- сворачивание/разворачивание секций (память в localStorage) ---------- */
+(function(){
+  function initCol(){
+    var secs=document.querySelectorAll('main section');
+    for(var i=0;i<secs.length;i++){
+      var sec=secs[i];
+      if(sec.id==='cfgSec') continue;              //настройки не сворачиваем
+      var h2=sec.querySelector('h2');
+      if(!h2 || h2._colDone) continue;
+      h2._colDone=1;
+      var key='adl_col_'+(sec.id || h2.textContent.trim());
+      var arr=document.createElement('span'); arr.className='secArr'; arr.textContent='\u25BE';
+      h2.insertBefore(arr,h2.firstChild);
+      function setCol(c,sec,key,arr){
+        sec.classList.toggle('collapsed',c);
+        arr.textContent=c?'\u25B8':'\u25BE';
+        try{ localStorage.setItem(key,c?'1':'0'); }catch(e){}
+      }
+      setCol(localStorage.getItem(key)==='1',sec,key,arr);
+      h2.addEventListener('click',function(){
+        setCol(!this._sec.classList.contains('collapsed'),this._sec,this._key,this._arr);
+      }.bind({_sec:sec,_key:key,_arr:arr}));
+    }
+  }
+  initCol();
+})();
 
 </script>
 <script>window.onerror=function(m,u,l){alert('Ошибка: '+m+' строка '+l);};</script>
