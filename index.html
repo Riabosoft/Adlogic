@@ -1272,7 +1272,7 @@ function ensureI(n){
 function updI(n){
   var ii=S.I[n], r=ii.r;
   r.name.textContent=ii.name?(n+'. '+ii.name):('Вход '+n);
-  r.chip.textContent=ii.val?'АКТИВЕН':'не активен';
+  r.chip.textContent=ii.val?'ВКЛ':'выкл';
   r.chip.className='chip '+(ii.val?'act':'');
   r.swWrap.classList.toggle('hidden',!ii.rem);
   r.lamp.classList.toggle('hidden',!!ii.rem);
@@ -1286,7 +1286,7 @@ function ensureO(n){
   var card=document.createElement('div'); card.className='card';
   var row=document.createElement('div'); row.className='row';
   var name=document.createElement('span'); name.className='name'; name.textContent='Выход '+n;
-  var chip=document.createElement('span'); chip.className='chip'; chip.textContent='выключен';
+  var chip=document.createElement('span'); chip.className='chip'; chip.textContent='выкл';
   row.appendChild(name); row.appendChild(chip);
   var swWrap=document.createElement('label'); swWrap.className='switch';
   var sw=document.createElement('input'); sw.type='checkbox';
@@ -1304,7 +1304,7 @@ function ensureO(n){
 function updO(n){
   var o=S.O[n], r=o.r;
   r.name.textContent=o.name?(n+'. '+o.name):('Выход '+n);
-  r.chip.textContent=o.val?'В работе':'выключен';
+  r.chip.textContent=o.val?'ВКЛ':'выкл';
   r.chip.className='chip '+(o.val?'work':'');
   r.swWrap.classList.toggle('hidden',!o.rem);
   r.lamp.classList.toggle('hidden',!!o.rem);
