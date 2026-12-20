@@ -1482,7 +1482,7 @@ function updCOND(){
   if(anyI){
     for(i=1;i<=4;i++){
       if(!pres(CONFREG.I,S.I,i)) continue;
-      if(CONFREG.I[i]&&num(CONFREG.I[i].Type)===2) continue;
+            if(CONFREG.I[i]&&CONFREG.I[i].Type!==undefined&&num(CONFREG.I[i].Type)===0) continue;
       nm=cfgItemName('I',i);
       out.push([i,   nm?('Ⓘ '+i+'. '+nm+' (🔴 актив)'):('🔴 '+i+'й Вход (актив)')]);
       out.push([i+4, nm?('Ⓘ '+i+'. '+nm+' (🚫 выкл)'):('🚫 '+i+'й Вход (выкл)')]);
@@ -1504,7 +1504,7 @@ function updCOND(){
   if(anyO){
     for(i=1;i<=4;i++){
       if(!pres(CONFREG.O,S.O,i)) continue;
-      if(CONFREG.O[i]&&num(CONFREG.O[i].Mod)===3) continue;
+            if(CONFREG.O[i]&&CONFREG.O[i].Type!==undefined&&num(CONFREG.O[i].Type)===0) continue;
       nm=cfgItemName('O',i);
       out.push([20+i, nm?('Ⓠ '+i+'. '+nm+' (🚫 выкл)'):('🚫 '+i+'й Выход (выкл)')]);
     }
@@ -1521,7 +1521,8 @@ var DWK=[[0,'💫 Ежедневно 24/7'],[1,'⚒ По будням'],[2,'🏳
 var CFG={
  I:{t:'ConfI',els:[1,2,3,4],f:[
    {k:'Name',lb:'Название входа',ty:'name'},
-   {k:'Type',lb:'Тип контакта',ty:'sel',o:[[0,'⎇ Норм. открыт (NO)'],[1,'⌥ Норм. закрыт (NC)'],[2,'✖ Вход отключен']]},
+   {k:'Type',lb:'Тип подключения',ty:'sel',o:[[0,'✖ Вход отключен'],[1,'⎇ Проводной'],[2,'📶 Радиоканал']]},
+   {k:'Cont',lb:'Тип контакта',ty:'sel',o:[[0,'⎇ Норм. открыт (NO)'],[1,'⌥ Норм. закрыт (NC)']]},
    {k:'Mod',lb:'Режим работы',ty:'sel',o:[[0,'⎇ Кнопка'],[1,'⎍ Триггер']]},
    {k:'Dlyon',lb:'Задержка включен.',ty:'sl',mn:0,mx:255,st:1,u:'сек'},
    {k:'Dlyoff',lb:'Задержка отключен.',ty:'sl',mn:0,mx:255,st:1,u:'сек'},
@@ -1529,9 +1530,7 @@ var CFG={
    {k:'MsgOn',lb:'Сообщение при вкл',ty:'MsgOn'},
    {k:'MsgOff',lb:'Сообщение при выкл',ty:'MsgOff'},
    {k:'Rmt',lb:'Дистанц. управление',ty:'sw'}
-   
  ]},
-	/*{k: lb:'(Защитная темп-ра работает даже при не активном датчике)'}, */														
  T:{t:'ConfT',els:[1,2,3,4,5,6,7,8,0],f:[
    {k:'Name',lb:'Название датчика',ty:'name'},
    {k:'T',lb:'Текущая темп-ра',ty:'temp',u:'°C'},
@@ -1555,7 +1554,8 @@ var CFG={
  ]},
  O:{t:'ConfO',els:[1,2,3,4],f:[
    {k:'Name',lb:'Название выхода',ty:'name'},
-   {k:'Mod',lb:'Режим работы',ty:'sel',o:[[0,'♻ Всегда 24/7'],[1,'⎆🕙 Времен. рамки от сигнала'],[2,'⏱ По таймеру'],[3,'✖ Выход отключен']]},
+   {k:'Type',lb:'Тип подключения',ty:'sel',o:[[0,'✖ Выход отключен'],[1,'⎇ Проводной'],[2,'📶 Радиоканал']]},
+   {k:'Mod',lb:'Режим работы',ty:'sel',o:[[0,'♻ Всегда 24/7'],[1,'⎆🕙 Времен. рамки от сигнала'],[2,'⏱ По таймеру']]},
    {k:'En',lb:'Текущее состояние',ty:'sw',onl:'В РАБОТЕ',offl:'выключен'},
    {k:'Lg1',lb:'1-е условие: вход "a"',ty:'sel',o:COND},
    {k:'Lg2',lb:'2-е условие: и вход "b"',ty:'sel',o:COND},
@@ -1567,9 +1567,10 @@ var CFG={
    {k:'TmRun',lb:'Старт',ty:'tm'},
    {k:'TmEnd',lb:'Конец',ty:'tm'},
    {k:'Msg',lb:'Уведомление по MQTT',ty:'sw'},
-    {k:'Rmt',lb:'Дистанц. управление',ty:'sw'}
+   {k:'Rmt',lb:'Дистанц. управление',ty:'sw'}
  ]}
 };
+
 var cfgTab='I', cfgSel={I:1,T:1,O:1}, cfgData={I:{},T:{},O:{}}, cfgOpenFlag=false;
 
 function cfgSend(key,val){
@@ -2091,7 +2092,7 @@ function tlogBuildChecks(){
   if(CONFREG.O && Object.keys(CONFREG.O).length){
     for(i=0;i<4;i++){
       var c=CONFREG.O[i+1];
-      if(so[i] && c && +c.Mod===3) so[i]=false;
+           if(so[i] && c && c.Type!==undefined && +c.Type===0) so[i]=false;
     }
   }
  tlogChipRow(boxT,'T',nt,tlogTName);
@@ -2145,10 +2146,11 @@ function tlogPickDay(v){
   tlogOff = 0;
   tlogLoadDay(v);
 }
-// включён ли выход n (1..4): CONFREG.O[n].Mod=3 → отключен
+// включён ли выход n (1..4): Type=0 → отключен;
+// если Type из дампа ещё не известен — старая проверка по Mod
 function tlogOutOn(n){
   var c = CONFREG.O && CONFREG.O[n];
-  if(c) return (+c.Mod !== 3);
+  if(c){ if(c.Type!==undefined) return (+c.Type!==0); return (+c.Mod!==3); }
   if(!S.O) return false;
   var o = S.O[n];
   if(!o) return false;
@@ -2157,10 +2159,11 @@ function tlogOutOn(n){
 
 function applyVis(){
   var n, di, doo;
-  for(n in S.I){ di=CONFREG.I[n]; S.I[n].ref.style.display=(di&&num(di.Type)===2)?'none':''; }
-  for(n in S.O){ doo=CONFREG.O[n]; S.O[n].ref.style.display=(doo&&num(doo.Mod)===3)?'none':''; }
-  if(window.tlogApplyOutVis) tlogApplyOutVis();   // ← синхронизировать график
+  for(n in S.I){ di=CONFREG.I[n]; S.I[n].ref.style.display=(di&&di.Type!==undefined&&num(di.Type)===0)?'none':''; }
+  for(n in S.O){ doo=CONFREG.O[n]; S.O[n].ref.style.display=(doo&&doo.Type!==undefined&&num(doo.Type)===0)?'none':''; }
+  if(window.tlogApplyOutVis) tlogApplyOutVis();
 }
+
 
 function tlogApplyOutVis(){
   var i,k;
@@ -2227,13 +2230,32 @@ function tlogDrawTemp(){
   var ctx=C.ctx, W=C.w, H=C.h, th=tlogTheme();
   var L=36,R=10,Tm=10,Bm=20;
   ctx.clearRect(0,0,W,H);
-  var sel=tlogSel('T',Math.max(tlogNt,1)), n=tlogRows.length, series=[],i,j;
-  for(i=0;i<tlogNt&&n;i++){
+  var n=tlogRows.length;
+  if(!n){ tlogNoData(ctx,W,H,th); return; }
+  //окно: живой режим — скользящие сутки, от «сейчас минус 24 часа» до «сейчас»;
+  //прошлый день — от полуночи этого дня до последней точки
+  var d0,t1;
+  if(tlogViewDay===null){
+    t1=Math.max(tlogRows[n-1].ts,tlogNowTs());
+    d0=t1-86400;
+  } else {
+    d0=tlogDayToTs(tlogViewDay);
+    t1=tlogRows[n-1].ts;
+  }
+  if(t1<=d0) t1=d0+600;
+  tlogSpan=t1-d0;                                            //диапазон данных — для жестов
+  if(!tlogView || tlogView>tlogSpan) tlogView=tlogSpan;      //сброс окна при смене дня/загрузке данных
+  if(tlogViewDay===null && tlogOff>=tlogSpan-tlogView) tlogOff=Math.max(0,tlogSpan-tlogView); //← СЮДА
+  tlogOff=Math.min(tlogOff, Math.max(0, tlogSpan-tlogView)); //окно не вылезает за пределы данных
+  var t0=d0+tlogOff, t1v=t0+tlogView;                        //границы видимого окна
+  var sel=tlogSel('T',Math.max(tlogNt,1)), series=[],i,j;
+  for(i=0;i<tlogNt;i++){
     if(!sel[i]) continue;
     var pts=[];
     for(j=0;j<n;j++){
       var v=tlogRows[j].t[i];
-      if(v!==undefined&&v!==null) pts.push([tlogRows[j].ts,v]);
+      //в окно попадают только точки окна; мусор вне физического диапазона не рисуем
+      if(tlogRows[j].ts>=t0&&typeof v==='number'&&v>-40&&v<60) pts.push([tlogRows[j].ts,v]);
     }
     if(pts.length) series.push({i:i,pts:pts});
   }
@@ -2242,12 +2264,7 @@ function tlogDrawTemp(){
   series.forEach(function(s){ s.pts.forEach(function(p){ if(p[1]<min)min=p[1]; if(p[1]>max)max=p[1]; }); });
   if(max-min<4){ var c=(max+min)/2; min=c-2; max=c+2; }
   min=Math.floor(min)-0.5; max=Math.ceil(max)+0.5;
-  var d0=tlogRows[0].ts, t1=tlogRows[n-1].ts;
-  if(t1<=d0) t1=d0+600;
-  tlogSpan=t1-d0;                                          // диапазон данных — для свайпа
-  tlogOff=Math.min(tlogOff, Math.max(0, tlogSpan-3600));   // не утащить окно за пределы
-  var t0=d0+tlogOff;                                       // ← сдвиг окна влево убран
-  function X(ts){ return L+(ts-t0)/(t1-t0)*(W-L-R); }
+  function X(ts){ return L+(ts-t0)/tlogView*(W-L-R); }
   function Y(v){ return Tm+(max-v)/(max-min)*(H-Tm-Bm); }
   ctx.font='11px system-ui';
   for(var g=0;g<=4;g++){
@@ -2255,8 +2272,8 @@ function tlogDrawTemp(){
     ctx.strokeStyle=th.grid; ctx.beginPath(); ctx.moveTo(L,y); ctx.lineTo(W-R,y); ctx.stroke();
     ctx.fillStyle=th.text; ctx.textAlign='right'; ctx.fillText(vv.toFixed(1),L-4,y+4);
   }
-  tlogXGrid(ctx,X,t0,t1,W,H,Tm,Bm,th);
-  ctx.save();                                              // обрезка: линии не вылезают на ось Y
+  tlogXGrid(ctx,X,t0,t1v,W,H,Tm,Bm,th);
+  ctx.save();                                                //обрезка: линии не вылезают на ось Y
   ctx.beginPath(); ctx.rect(L,Tm,W-L-R,H-Tm-Bm); ctx.clip();
   series.forEach(function(s){
     ctx.strokeStyle=TLOGC[s.i%TLOGC.length]; ctx.lineWidth=2;
@@ -2279,36 +2296,49 @@ function tlogDrawOut(){
   var ctx=C.ctx, W=C.w, H=C.h, th=tlogTheme();
   var L=36,R=10,Tm=10,Bm=20;
   ctx.clearRect(0,0,W,H);
-  var sel=tlogSel('O',4), n=tlogRows.length, series=[],i,j;
-  for(i=0;i<4&&n;i++){
-  if(!sel[i] || !tlogOutOn(i+1)) continue;   // ← добавлен tlogOutOn
+  var n=tlogRows.length;
+  if(!n){ tlogNoData(ctx,W,H,th); return; }
+  //окно: как в tlogDrawTemp — живой режим = скользящие сутки
+  var d0,t1;
+  if(tlogViewDay===null){
+    t1=Math.max(tlogRows[n-1].ts,tlogNowTs());
+    d0=t1-86400;
+  } else {
+    d0=tlogDayToTs(tlogViewDay);
+    t1=tlogRows[n-1].ts;
+  }
+  if(t1<=d0) t1=d0+600;
+  tlogSpan=t1-d0;
+  if(!tlogView || tlogView>tlogSpan) tlogView=tlogSpan;
+  if(tlogViewDay===null && tlogOff>=tlogSpan-tlogView) tlogOff=Math.max(0,tlogSpan-tlogView); //← СЮДА
+  tlogOff=Math.min(tlogOff, Math.max(0, tlogSpan-tlogView));
+  var t0=d0+tlogOff, t1v=t0+tlogView;
+  var sel=tlogSel('O',4), series=[],i,j;
+  for(i=0;i<4;i++){
+    if(!sel[i] || !tlogOutOn(i+1)) continue;
     var pts=[];
-    for(j=0;j<n;j++) pts.push([tlogRows[j].ts,tlogRows[j].o[i]]);
-    series.push({i:i,pts:pts});
+    for(j=0;j<n;j++){
+      if(tlogRows[j].ts>=t0) pts.push([tlogRows[j].ts,tlogRows[j].o[i]]);
+    }
+    if(pts.length) series.push({i:i,pts:pts});
   }
   function Y(v){ return Tm+(1-v)*(H-Tm-Bm); }
   if(!series.length){ tlogNoData(ctx,W,H,th); return; }
-  var d0=tlogRows[0].ts, t1=tlogRows[n-1].ts;
-  if(t1<=d0) t1=d0+600;
-  tlogSpan=t1-d0;                                          // диапазон данных — для свайпа
-  tlogOff=Math.min(tlogOff, Math.max(0, tlogSpan-3600));   // не утащить окно за пределы
-  var t0=d0+tlogOff;                                       // ← сдвиг окна
-  function X(ts){ return L+(ts-t0)/(t1-t0)*(W-L-R); }
+  function X(ts){ return L+(ts-t0)/tlogView*(W-L-R); }
   ctx.font='11px system-ui';
   [[0,'off'],[1,'on']].forEach(function(a){
     var y=Y(a[0]);
     ctx.strokeStyle=th.grid; ctx.beginPath(); ctx.moveTo(L,y); ctx.lineTo(W-R,y); ctx.stroke();
     ctx.fillStyle=th.text; ctx.textAlign='right'; ctx.fillText(a[1],L-4,y+4);
   });
-  tlogXGrid(ctx,X,t0,t1,W,H,Tm,Bm,th);
-  ctx.save();                                              // обрезка
+  tlogXGrid(ctx,X,t0,t1v,W,H,Tm,Bm,th);
+  ctx.save();                                                //обрезка
   ctx.beginPath(); ctx.rect(L,Tm,W-L-R,H-Tm-Bm); ctx.clip();
- 
 
- var y0=Y(0);                                             // нижняя ось = «off»
+  var y0=Y(0);                                               //нижняя ось = «off»
   series.forEach(function(s){
     var col=TLOGC[s.i%TLOGC.length];
-    // полупрозрачная заливка под ступенькой
+    //полупрозрачная заливка под ступенькой
     ctx.beginPath();
     var prev=null, firstX=0;
     s.pts.forEach(function(p){
@@ -2318,12 +2348,12 @@ function tlogDrawOut(){
       ctx.lineTo(x,y);
       prev=p[1];
     });
-    ctx.lineTo(X(s.pts[s.pts.length-1][0]), y0);           // вниз к нижней оси
-    ctx.lineTo(firstX, y0);                                // назад к началу
+    ctx.lineTo(X(s.pts[s.pts.length-1][0]), y0);
+    ctx.lineTo(firstX, y0);
     ctx.closePath();
-    ctx.fillStyle=col+'55';                                // '55' = прозрачность ~1/3
+    ctx.fillStyle=col+'55';
     ctx.fill();
-    // поверх — сама линия
+    //поверх — сама линия
     ctx.strokeStyle=col; ctx.lineWidth=2;
     ctx.beginPath();
     prev=null;
@@ -2335,38 +2365,69 @@ function tlogDrawOut(){
     });
     ctx.stroke();
   });
- 
- ctx.restore();
+  ctx.restore();
 }
 
+function tlogResetView(){            //кнопка «Сегодня»: полные сутки без зума и сдвига
+  tlogView=0;                        //0 = «весь диапазон», отрисовка сама развернёт окно
+  tlogOff=0;
+  tlogDrawAll();
+}
 
+//свайп-панорамирование и пинч-зум окна графика на тач-экранах
 function tlogDrawAll(){ tlogDrawTemp(); tlogDrawOut(); }
-
+let tlogView=0; //ширина видимого окна графика, сек; иначе — весь диапазон данных
 
 function tlogBindPan(cv){
+  if(!cv) return;
   let x0=null, off0=0;
+
+  const TLOG_MIN_VIEW=600;      //мин окно, сек (10 минут) — подбери под свои данные
+  let p0=0, view0=0, cOff0=0;   //расстояние между пальцами, окно, время в центре
+
   cv.addEventListener('touchstart', e=>{
-    if(e.touches.length!==1){ x0=null; return; }
-    x0=e.touches[0].clientX; off0=tlogOff;
+    if(e.touches.length===2){   //начало пинча: фиксируем фокус = центр окна
+      const dx=e.touches[0].clientX-e.touches[1].clientX;
+      const dy=e.touches[0].clientY-e.touches[1].clientY;
+      p0=Math.hypot(dx,dy);
+      view0=tlogView;           //текущая ширина окна
+      cOff0=tlogOff+tlogView/2; //время в центре — точка, которая должна остаться на месте
+      x0=null;                  //панорамирование останавливаем
+      return;
+    }
+    if(e.touches.length===1){ x0=e.touches[0].clientX; off0=tlogOff; }
   }, {passive:true});
+
   cv.addEventListener('touchmove', e=>{
-    if(x0===null) return;
+    if(e.touches.length===2 && p0>0){  //пинч: масштаб вокруг центрального времени
+      const dx=e.touches[0].clientX-e.touches[1].clientX;
+      const dy=e.touches[0].clientY-e.touches[1].clientY;
+      const s=Math.hypot(dx,dy)/p0;    //раздвигаем пальцы — окно расширяется от фокуса
+      let w=Math.min(Math.max(view0/s, TLOG_MIN_VIEW), Math.max(tlogSpan,1));
+
+	 //центр окна cOff0 сохраняем: сдвигаем только левую границу
+      tlogOff=Math.min(Math.max(0, cOff0-w/2), Math.max(0, tlogSpan-w));
+      tlogView=w;
+      tlogDrawTemp(); tlogDrawOut();
+      return;
+    }
+    if(x0===null || e.touches.length!==1) return; //панорамирование одним пальцем
     const dx=e.touches[0].clientX-x0;
     const w=Math.max(1, cv.clientWidth-36-10);
-    const spp=Math.max(1,(tlogSpan-tlogOff))/w;            // секунд на пиксель
-    tlogOff=Math.min(Math.max(0, off0-dx*spp), Math.max(0, tlogSpan-3600));
-    tlogDrawTemp(); tlogDrawOut();                         // перерисовать оба
+    const spp=tlogView/w;                //секунд на пиксель — от ширины окна
+    tlogOff=Math.min(Math.max(0, off0-dx*spp), Math.max(0, tlogSpan-tlogView));
+    tlogDrawTemp(); tlogDrawOut();
   }, {passive:true});
-  const end=()=>{ x0=null; };
+
+  const end=e=>{
+    if(!e.touches || e.touches.length<2) p0=0;
+    if(!e.touches || e.touches.length<1) x0=null;
+  };
   cv.addEventListener('touchend', end, {passive:true});
   cv.addEventListener('touchcancel', end, {passive:true});
 }
 tlogBindPan(document.getElementById('gTemp'));
 tlogBindPan(document.getElementById('gOut'));
-
-
-
-
 
 /* ---------- просмотр: «сейчас» и по датам ---------- */
 function tlogFillFromFile(txt){
