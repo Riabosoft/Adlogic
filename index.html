@@ -813,16 +813,19 @@ function renderCtrls(){
   renderCtrlList();
 }
 
-
-
- function clearUI(){
+function clearUI(){
   S.T={}; S.I={}; S.O={}; S.alerts=[]; S.lastRx=0; S.pfx=null;
   // сброс графиков телеметрии — тренды прошлого контроллера не должны переживать смену
   tlogRows=[]; tlogNt=0;
   tlogLiveT={}; tlogLiveO={};
   tlogLastLiveTs=0; tlogLastLiveSig='';
   tlogViewDay=null; tlogOff=0; tlogSpan=0;
-  tlogSelT=null; tlogSelO=null;      // ← выбор чипов перечитается из памяти нового контроллера
+  tlogView=0;
+  tlogSelT=null; tlogSelO=null;      // выбор чипов перечитается из памяти нового контроллера
+  tlogLastDev=null;                  // контроллер сменился — обёртка перерисует из его копилки
+  tlogLiveBtnT={};                   // таймер кнопки «Сегодня» — новый у каждого контроллера
+  tlogReqNeeded=null;                // одноразовый флаг не должен доехать до нового контроллера
+  tlogReqDay=null;
   if(window.tlogBuildChecks) tlogBuildChecks();
   if(window.tlogDrawAll) tlogDrawAll();
   if(window.cfgReset) cfgReset();
@@ -836,6 +839,7 @@ function renderCtrls(){
   renderCtrls();
 }
 
+
 function selectCtrl(pfx){
   var c = getCtrls();
   if(!pfx || !c[pfx] || S.pfx === pfx) return;
@@ -844,7 +848,7 @@ function selectCtrl(pfx){
   S.pfx = pfx;                   // запоминаем новый
   S.dev = {name: null, ip: ''};  // сбрасываем «чужое» имя
 
-  var s = c[pfx];                // ← добавить
+  var s = c[pfx];
 
   localStorage.setItem(LS+'host', s.host);
   localStorage.setItem(LS+'port', s.port);
@@ -862,11 +866,14 @@ function selectCtrl(pfx){
   document.getElementById('log').textContent = '';
   S.lastRx = 0;
   clearUI();
+
+  tlogMigrateStore();            // старые общие ключи копилки → ключи этого контроллера
+
   loadSlidersUI();
   updSliders();
-  updDevStatus();
 
-  S.pfx = pfx;                   // на случай, если clearUI() сбросил S.pfx
+  updDevStatus();                // S.pfx уже новый — tlogDevId() увидит правильный контроллер
+
   renderCtrls();
   document.getElementById('devSel').value = pfx;
 
@@ -874,6 +881,8 @@ function selectCtrl(pfx){
   connect();
   cfgReset();
 }
+
+
 
 
 
@@ -1069,32 +1078,35 @@ function num(v){ var n=parseFloat(v); return isNaN(n)?0:n; }
 function handle(key,msg){
   var m;
   if(key==='Chunk'){tlogParseChunk(msg);return;}
-	if(key==='Chkend'){
-	tlogReqDay=null;
-	try{ localStorage.setItem(tlogChunkKey,String(Date.now())); }catch(e){}  //история получена — запоминаем время
-	tlogOnNames(); return;
-	}   //конец выгрузки
- 
-
-
- if(key==='TlogErr'){                                          //контроллер отклонил запрос
+  if(key==='Chkend'){
     tlogReqDay=null;
-    toast('Контроллер отклонил запрос истории','#c0392b');
+    tlogChunkMark();               //история получена — метка времени с ключом этого контроллера
+    tlogOnNames(); return;
+  }   //конец выгрузки
+
+  if(key==='TlogErr'){                                          //контроллер отклонил запрос
+    tlogReqDay=null;
+    if(tlogLastChunkReq&&tlogLastChunkReq.charAt(0)==='S'){    //дозапрос хвоста не поддержан прошивкой
+      tlogLastChunkReq='1';
+      pub('Chunk','1');                                        //повтор полными сутками
+      log('⚠ дозапрос хвоста не поддержан — запрашиваю сутки целиком');
+    }else{
+      toast('Контроллер отклонил запрос истории','#c0392b');
+    }
     return;
-  } 
+  }
+
   var lm;
   if(lm=key.match(/^TempT(\d+)$/)) tlogLiveTemp(+lm[1],num(msg));
   if(lm=key.match(/^Out(\d+)$/))   tlogLiveOut(+lm[1],msg==='1'?1:0);
   if(key.indexOf('NmT')===0||key.indexOf('NmOut')===0) tlogOnNames();
 
-  
- // if(key==='Online'){ pub('Stat',0); return; }
-if(key==='DevName'){
-  S.dev.name = msg; // только то, что прислал контроллер
-  document.title = S.dev.name || S.pfx;
-  saveCtrl();
-  return;
-}
+  if(key==='DevName'){
+    S.dev.name = msg;
+    document.title = S.dev.name || S.pfx;
+    saveCtrl();
+    return;
+  }
   if(key==='LocIP'){ S.dev.ip=msg; document.getElementById('locip').textContent=msg||'—'; return; }
   if(key==='AlertMsg'){
     S.alerts.unshift({t:new Date(), msg:msg});
@@ -1102,29 +1114,28 @@ if(key==='DevName'){
     renderAlerts();
     return;
   }
-  
+
   if(m=key.match(/^(TempT|ActT|EnaT|ModeT|NtEn|NtEnaT|NtCurEnT|CtrlDyT|CtrlNtT|CtrlT|NmT|RemT|ConfT)(\d+)$/)){
     var n=+m[2], k=m[1], t=ensureT(n);
     if(k==='NmT') t.name=msg;
     else if(k==='RemT') t.rem=(msg==='1');
-   
-else if(k==='TempT'){
-  t.temp=num(msg);
-  var span=t.r&&t.r.temp;
-  if(span){
-    span.textContent=t.temp;
-    var old=span.style.color;
-    span.style.color='#ff476c';
-    clearTimeout(span.ft);
-    span.ft=setTimeout(function(){span.style.color=old;},500);
-  }
-}
-   else if(k==='ActT') t.act=(msg==='1');
-   else if(k==='EnaT') t.ena=(msg==='1');
-   else if(k==='ModeT') t.mode=(msg==='1');
-   else if(k==='NtEn' || k==='NtEnaT') t.ntEna=(msg==='1');
-   else if(k==='NtCurEnT') t.ntCur=(msg==='1');
-   else if(k==='CtrlT'){
+    else if(k==='TempT'){
+      t.temp=num(msg);
+      var span=t.r&&t.r.temp;
+      if(span){
+        span.textContent=t.temp;
+        var old=span.style.color;
+        span.style.color='#ff476c';
+        clearTimeout(span.ft);
+        span.ft=setTimeout(function(){span.style.color=old;},500);
+      }
+    }
+    else if(k==='ActT') t.act=(msg==='1');
+    else if(k==='EnaT') t.ena=(msg==='1');
+    else if(k==='ModeT') t.mode=(msg==='1');
+    else if(k==='NtEn' || k==='NtEnaT') t.ntEna=(msg==='1');
+    else if(k==='NtCurEnT') t.ntCur=(msg==='1');
+    else if(k==='CtrlT'){
       var v=num(msg); t.ctrl=v;
       if(t.sent!==undefined){
         if(v===t.sent) toast('\u2713 Уставка подтверждена: '+(t.name||('Датчик '+n))+' = '+v+' \u00B0C','#3fd94a');
@@ -1157,6 +1168,7 @@ else if(k==='TempT'){
     return;
   }
 }
+
 
 /* ---------- вставка карточки по номеру ---------- */									   
 function insertSorted(container,card,n,map){
@@ -1770,16 +1782,7 @@ function cfgField(f,d){
     row.appendChild(mk('span','sub',(v===undefined||v==='')?'\u2014':String(v)));
     return row;
   }
- 
 
-/*
- if(f.ty==='led'){
-    var on=(v==='1'||v===1);
-    row.appendChild(mk('span','chip '+(on?(f.onCls||'work'):(f.offCls||'')), on?f.on:f.off));
-    return row;
-  }
- */ 
- 
 if(f.ty === 'led'){
     var text, cls;
 
@@ -1874,7 +1877,7 @@ if(f.ty === 'sl'){
     wrap2.appendChild(rng);
     wrap2.appendChild(sv);
     return wrap2;
-}
+    }
 
 
   if(f.ty==='tm'){
@@ -1888,7 +1891,6 @@ if(f.ty === 'sl'){
 }
 window.cfgHook=cfgMsg;
 window.cfgReset=cfgReset;
-if(client) client.on('message',cfgHook);
 
 document.getElementById('cfgBtn').addEventListener('click',function(){ cfgShow(!cfgOpenFlag); });
 
@@ -1922,6 +1924,7 @@ var tlogOff=0;    // сдвиг окна свайпом, сек
 var tlogSpan=0;   // фактический диапазон данных, сек — заполнят tlogDrawTemp/tlogDrawOut
 var tlogLastLiveTs=0, tlogLastLiveSig='';
 var tlogNameTmr=0;
+var tlogLastChunkReq=null;    //что отправляли последним: '1' или 'S<unix>'
 
 function tlogPad(n){ return (n<10?'0':'')+n; }
 function tlogDayStr(ts){
@@ -1932,8 +1935,46 @@ function tlogDayToTs(day){ var p=day.split('-'); return Date.UTC(+p[0],+p[1]-1,+
 function tlogNowTs(){   // «локальное время в формате unix» — ровно как пишет контроллер
   return Math.floor(Date.now()/1000)-new Date().getTimezoneOffset()*60;
 }
-function tlogSKey(day){ return LS+'tl_'+(S.pfx||'X')+'_'+day; }
 
+//идентификатор контроллера для ключей хранилища
+function tlogDevId(){
+  return (S.dev&&S.dev.name)||(S.pfx||'dev');
+}
+//ключ копилки дня: отдельный на каждый контроллер
+function tlogSKey(day){ return 'tlog_'+tlogDevId()+'_d_'+day; }
+
+//одноразовый перенос старой общей копилки в копилку текущего контроллера
+function tlogMigrateStore(){
+  for(var i=localStorage.length-1;i>=0;i--){
+    var k=localStorage.key(i);
+    if(!k) continue;
+    var day=null;
+    if(/^tlog_d_\d{4}-\d{2}-\d{2}$/.test(k)) day=k.slice(7);                 //формат 'tlog_d_'
+    else if(k.indexOf('tl_')>=0){ var m=k.match(/(\d{4}-\d{2}-\d{2})$/);     //старый формат LS+'tl_…'
+      if(m) day=m[1]; }
+    if(!day) continue;
+    if(!localStorage.getItem(tlogSKey(day))){
+      localStorage.setItem(tlogSKey(day),localStorage.getItem(k));
+    }
+    localStorage.removeItem(k);
+  }
+}
+
+//чистка копилки по возрасту: только ключи контроллера, до 30 дней
+function tlogStorePrune(){
+  var TLOG_DAYS_CL=30;   //держать равным #define TLOG_DAYS прошивки
+  try{
+    var today=tlogDayStr(tlogNowTs()), kill=[];
+    for(var i=0;i<localStorage.length;i++){
+      var k=localStorage.key(i);
+      if(!k||k.indexOf('tlog_')!==0) continue;
+      var m=k.match(/(\d{4}-\d{2}-\d{2})$/);
+      if(!m) continue;
+      if((tlogDayToTs(today)-tlogDayToTs(m[1]))>TLOG_DAYS_CL*86400) kill.push(k);
+    }
+    kill.forEach(function(k){ localStorage.removeItem(k); });
+  }catch(e){}
+}
 
 var tlogReqDay=null;                   //день, запрос которого уже в пути (YYYY-MM-DD)
 
@@ -1955,22 +1996,6 @@ function tlogStoreAppend(day,lines){
     all.sort(function(a,b){ return parseInt(a,10)-parseInt(b,10); });
     if(all.length>3000) all=all.slice(all.length-3000);
     localStorage.setItem(tlogSKey(day), all.join('\n'));
-  }catch(e){}
-}
-function tlogStorePrune(){
-  var TLOG_DAYS_CL=30;   //держите равным #define TLOG_DAYS прошивки (10 или 30 дней)
-  try{
-    var today=tlogDayStr(tlogNowTs()), lim=(LS+'tl_').length, kill=[];
-    for(var i=0;i<localStorage.length;i++){
-      var k=localStorage.key(i);
-      if(k&&k.indexOf(LS+'tl_')===0){
-        var rest=k.substr(lim), p=rest.indexOf('_');
-        if(p<0) continue;
-        var day=rest.substr(p+1);
-        if(/^\d{4}-\d{2}-\d{2}$/.test(day) && (tlogDayToTs(today)-tlogDayToTs(day))>TLOG_DAYS_CL*86400) kill.push(k);
-      }
-    }
-    kill.forEach(function(k){ localStorage.removeItem(k); });
   }catch(e){}
 }
 
@@ -2007,6 +2032,9 @@ function tlogParseLine(line){
   return {ts:ts,o:o,t:t};
 }
 function tlogRowsAdd(r){
+  if(!r||!r.ts) return;
+  var n=tlogRows.length;
+  if(n&&tlogRows[n-1].ts>=r.ts) return;    //точка уже есть (или старше) — дубликат не пишем
   tlogRows.push(r);
   if(r.t.length>tlogNt) tlogNt=r.t.length;
   tlogRows.sort(function(a,b){ return a.ts-b.ts; });
@@ -2014,6 +2042,7 @@ function tlogRowsAdd(r){
   tlogRows.forEach(function(x){ if(!seen[x.ts]){seen[x.ts]=1;rows.push(x);} });
   tlogRows=rows;
 }
+
 function tlogParseChunk(msg){          //пачки от контроллера → график + копилка
   var byDay={};
   msg.split('\n').forEach(function(line){
@@ -2209,34 +2238,6 @@ function tlogApplyOutVis(){
     cardC.classList.toggle('hidden',bothOff);
   }
 }
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
 function tlogTheme(){
   var dark=document.body.classList.contains('dark');
   return {text:dark?'#9aa7b5':'#5a6572', grid:dark?'#2a323d':'#eceff3'};
@@ -2416,16 +2417,49 @@ function tlogResetView(){            //сброс: весь диапазон б�
   tlogDrawAll();
 }
 
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+//свайп-панорамирование и пинч-зум окна графика на тач-экранах
+//свайп/пинч (тач) + колесо мыши (зум) + перетаскивание (пан) на десктопе
 //свайп-панорамирование и пинч-зум окна графика на тач-экранах
 function tlogDrawAll(){ tlogDrawTemp(); tlogDrawOut(); }
 let tlogView=0; //ширина видимого окна графика, сек; 0 = весь диапазон данных
-
 function tlogBindPan(cv){
   if(!cv) return;
-  let x0=null, off0=0;
+  let x0=null, off0=0, mDown=false;
 
-  const TLOG_MIN_VIEW=600;      //мин окно, сек (10 минут)
+  const TLOG_MIN_VIEW=1800;      //мин окно, сек (30 минут цена деления шкалы времени графика)
   let p0=0, view0=0, cOff0=0;   //расстояние между пальцами, окно, время в центре
+
+  //текущее окно данных: то же вычисление, что в tlogDrawTemp/tlogDrawOut
+  function tlogWin(){
+    var n=tlogRows.length; if(!n) return null;
+    var d0,t1;
+    if(tlogViewDay===null){ t1=Math.max(tlogRows[n-1].ts,tlogNowTs()); d0=t1-86400; }
+    else { d0=tlogDayToTs(tlogViewDay); t1=tlogRows[n-1].ts; }
+    if(t1<=d0) t1=d0+600;
+    return {d0:d0, span:t1-d0};
+  }
+  //доля позиции мыши в области графика (без левой оси и правого поля)
+  function mouseFrac(e){
+    var rect=cv.getBoundingClientRect();
+    return (e.clientX-rect.left-36)/(cv.clientWidth-36-10);
+  }
 
   cv.addEventListener('touchstart', e=>{
     if(e.touches.length===2){   //начало пинча: фиксируем фокус = центр окна
@@ -2464,12 +2498,62 @@ function tlogBindPan(cv){
   const end=e=>{
     if(!e.touches || e.touches.length<2) p0=0;
     if(!e.touches || e.touches.length<1) x0=null;
+    mDown=false;
   };
   cv.addEventListener('touchend', end, {passive:true});
   cv.addEventListener('touchcancel', end, {passive:true});
+
+  //── колесо мыши: зум вокруг точки под курсором ──
+  cv.addEventListener('wheel', e=>{
+    var win=tlogWin(); if(!win) return;
+    e.preventDefault();                       //страница не должна скроллиться поверх графика
+    if(!tlogView || tlogView>win.span) tlogView=win.span;   //окно «весь диапазон» → берём как есть
+    var f=mouseFrac(e);
+    var tUnder=win.d0+tlogOff+f*tlogView;     //время под курсором — оно должно остаться на месте
+    var k=e.deltaY>0?1.25:0.8;                //вниз — отдалить, вверх — приблизить
+    var nv=Math.min(Math.max(tlogView*k, TLOG_MIN_VIEW), Math.max(win.span,1));
+    //левую границу пересчитываем так, чтобы tUnder остался под курсором
+    tlogOff=Math.min(Math.max(0, tUnder-f*nv-win.d0), Math.max(0, win.span-nv));
+    tlogView=nv;
+    tlogDrawTemp(); tlogDrawOut();
+  }, {passive:false});                        //именно false: иначе preventDefault игнорируется
+
+  //── мышь: панорамирование зажатой кнопкой ──
+  cv.addEventListener('mousedown', e=>{
+    if(e.button!==0) return;
+    mDown=true; x0=e.clientX; off0=tlogOff;
+    e.preventDefault();                       //без выделения текста при протяжке
+  });
+  window.addEventListener('mousemove', e=>{
+    if(!mDown||x0===null) return;
+    const dx=e.clientX-x0;
+    const w=Math.max(1, cv.clientWidth-36-10);
+    const spp=tlogView/w;                     //секунд на пиксель
+    tlogOff=Math.min(Math.max(0, off0-dx*spp), Math.max(0, tlogSpan-tlogView));
+    tlogDrawTemp(); tlogDrawOut();
+  });
+  window.addEventListener('mouseup', ()=>{ mDown=false; x0=null; });
+
+  //двойной клик — сброс окна на весь диапазон (то же, что кнопка-сброс)
+  cv.addEventListener('dblclick', function(e){ e.preventDefault(); tlogResetView(); });
 }
 tlogBindPan(document.getElementById('gTemp'));
 tlogBindPan(document.getElementById('gOut'));
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 
 /* ---------- просмотр: «сейчас» и по датам ---------- */
 function tlogFillFromFile(txt){
@@ -2481,16 +2565,36 @@ function tlogFillFromFile(txt){
 }
 
 /* ---------- квоты на запрос истории ---------- */
-var tlogChunkKey='tlog_lastChunk';       //метка последней успешной выгрузки (ставится в Chkend)
 var TLOG_CHUNK_INT=600000;               //автообновление истории: 10 минут
-var TLOG_BTN_INT=300000;                 //кнопка «Осdays»: не чаще раза в 5 минут
-var tlogLiveBtnT=0;                      //время последнего запроса по кнопке
+var TLOG_BTN_INT=300000;                 //кнопка «Сегодня»: не чаще раза в 5 минут
+var tlogLiveBtnT={};                     //время последнего запроса по кнопке — по контроллерам
 
+function tlogChunkKeyF(){ return 'tlog_'+tlogDevId()+'_lastChunk'; }
 function tlogNeedChunk(){
   var t=0;
-  try{ t=parseInt(localStorage.getItem(tlogChunkKey),10)||0; }catch(e){}
+  try{ t=parseInt(localStorage.getItem(tlogChunkKeyF()),10)||0; }catch(e){}
   return (Date.now()-t)>TLOG_CHUNK_INT;
 }
+function tlogChunkMark(){
+  try{ localStorage.setItem(tlogChunkKeyF(),String(Date.now())); }catch(e){}
+}
+
+/* ---------- дозапрос истории: только то, чего нет в копилке ---------- */
+function tlogRequestChunk(){
+  var last=0, n=tlogRows.length;
+  if(n) last=tlogRows[n-1].ts;                 //последняя точка в копилке
+  var minStart=tlogNowTs()-86400;              //глубже суток не запрашиваем
+  var since=last>minStart ? last-60 : 0;       //запас 60 сек на стык
+  if(since>0){
+    tlogLastChunkReq='S'+since;
+    pub('Chunk',tlogLastChunkReq);
+    log('→ дозапрос истории с '+tlogTL(since,1));
+  }else{
+    tlogLastChunkReq='1';
+    pub('Chunk','1');                          //копилка пуста или хвост глубже суток — полные сутки
+  }
+}
+
 
 //день считается полным, если в хранилище есть точки и у начала суток, и почти до конца
 function tlogDayCovered(day){
@@ -2508,7 +2612,9 @@ function tlogDayCovered(day){
   return first<=d0+3600 && last>=d1-3600;   //запас ±1 час на неплотную запись
 }
 
-/* ---------- кнопки ---------- */
+/* ---------- кнопка ---------- */
+//живой режим: рисуем из копилки (вчера + сегодня). Запросов отсюда НЕТ —
+//ими управляют обёртка updDevStatus и кнопка «Сегодня»
 function tlogShowLive(){
   var gDate=document.getElementById('gDate');
   if(gDate) gDate.value=tlogDayStr(tlogNowTs());
@@ -2517,28 +2623,29 @@ function tlogShowLive(){
   tlogViewDay=null;                             //живой режим: скользящие сутки
   tlogRows=[]; tlogNt=0;
   var today=tlogDayStr(tlogNowTs());
-  var yest=tlogDayStr(tlogNowTs()-86400);       //вчера
+  var yest=tlogDayStr(tlogNowTs()-86400);
   tlogFillFromFile(localStorage.getItem(tlogSKey(yest))||'');   //сначала вчера
   tlogFillFromFile(localStorage.getItem(tlogSKey(today))||'');  //потом сегодня
   tlogBuildChecks(); tlogDrawAll();
 }
 
-//«Сегодня»: график за прошедшие сутки из хранилища + обновление истории с контроллера
+//«Сегодня»: график за сутки из копилки + дозапрос хвоста с контроллера
 var gLiveBtn=document.getElementById('gLiveBtn');
 if(gLiveBtn) gLiveBtn.addEventListener('click',function(){
-  var t=Date.now();
-  if(t-tlogLiveBtnT<TLOG_BTN_INT){                 //не чаще раза в 5 минут
-    log('⟳ «Сегодня» обновляет историю не чаще раза в 5 минут — показываю из хранилища');
-    tlogShowLive();                                //перерисовать можно всегда
+  var t=Date.now(), dev=tlogDevId();
+  if(t-(tlogLiveBtnT[dev]||0)<TLOG_BTN_INT){
+    log('⟳ «Сегодня» обновляет историю не чаще раза в 5 минут — показываю из копилки');
+    tlogShowLive();                              //перерисовать из копилки можно всегда
     return;
   }
-  tlogLiveBtnT=t;
-  tlogShowLive();                                  //рисуем из хранилища (сегодня+вчера)
-  if(connected&&client&&tlogNeedChunk()){          //и дотягиваем сутки, если прошло 10 минут
-    pub('Chunk','1');
+  tlogLiveBtnT[dev]=t;
+  tlogShowLive();                                //рисуем из копилки (сегодня+вчера)
+  if(connected&&client&&tlogNeedChunk()){        //и дотягиваем только недостающий хвост
+    tlogRequestChunk();
     log('→ обновление истории телеметрии');
   }
 });
+
 
 
 document.getElementById('gDate').addEventListener('change',function(){
@@ -2547,16 +2654,29 @@ document.getElementById('gDate').addEventListener('change',function(){
 });
 
 /* ---------- показ секции при подключении ---------- */
+var tlogLastDev=null;
+var tlogChunkTryT={};                        //последняя попытка запроса истории по контроллерам
 (function(){
   var old=updDevStatus;
   window.updDevStatus=function(){
     old();
     var s=document.getElementById('graphSec');
-    if(s&&!s.classList.contains('hidden')&&!tlogViewDay&&tlogRows.length===0){
-      tlogShowLive();                           //нарисовать из хранилища
-      if(connected&&client&&tlogNeedChunk()){   //и обновить не чаще раза в 10 минут
-        pub('Chunk','1');
-        log('→ обновление истории телеметрии');
+    if(s&&!s.classList.contains('hidden')){
+      var dev=tlogDevId();
+      if(tlogLastDev!==dev){                     //контроллер сменился — рисуем из его копилки
+        tlogLastDev=dev;
+        tlogShowLive();
+      }
+      else if(!tlogViewDay&&tlogRows.length===0){
+        tlogShowLive();                          //нарисовать из копилки
+        var t=Date.now();
+        //попытка не чаще раза в 30 секунд: пока контроллер передаёт историю,
+        //повторные запросы только генерируют «busy»
+        if(connected&&client&&tlogNeedChunk()&&(t-(tlogChunkTryT[dev]||0)>30000)){
+          tlogChunkTryT[dev]=t;
+          tlogRequestChunk();
+          log('→ обновление истории телеметрии');
+        }
       }
     }
     if(s) s.classList.toggle('hidden',!connected);
@@ -2564,8 +2684,10 @@ document.getElementById('gDate').addEventListener('change',function(){
 })();
 
 document.getElementById('gDate').value=tlogDayStr(tlogNowTs());
-tlogStorePrune();
+tlogMigrateStore();   //← добавить эту строку: перенос старой копилки в ключи контроллера
+tlogStorePrune();     //чистка копилки истории по возрасту
 window.addEventListener('resize',tlogDrawAll);
+
 
 /* ---------- сворачивание/разворачивание секций (память в localStorage) ---------- */
 (function(){
