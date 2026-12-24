@@ -620,7 +620,7 @@ main{padding-bottom:46px}
 </main>
 
 <div id="toast"></div>
-<div id="pgfoot">Adlogic Control r.261224 ©Anode 2026 Riabosoft@mail.ru</div>
+<div id="pgfoot">Adlogic Control r.261225 ©Anode 2026 Riabosoft@mail.ru</div>
 
 <script>
 'use strict';
@@ -919,34 +919,35 @@ function updDevStatus(){
   if(dot){ if(connected) dot.classList.add('ok'); else dot.classList.remove('ok'); }
 
   var el = document.getElementById('devStatus');
-  if(!el) return;
+  if(el){
+    var now = Date.now();
+    var nm = (S.dev && S.dev.name) ? S.dev.name : 'ADLogicCtrl';
+    var pfx = S.pfx ? ' [' + S.pfx + '] ' : '';
 
-  var now = Date.now();
-  var nm = (S.dev && S.dev.name) ? S.dev.name : 'ADLogicCtrl';
-  var pfx = S.pfx ? ' [' + S.pfx + '] ' : '';
-
-  if(!connected){
-    el.className = 'sterr';
-    el.textContent = 'Связь с сервером прервана';
-    return;
+    if(!connected){
+      el.className = 'sterr';
+      el.textContent = 'Связь с сервером прервана';
+    } else {
+      var age = now - S.lastRx;
+      if(S.lastRx && age < 60000){
+        el.className = 'stok';
+        el.textContent = '«' + nm + '»' + pfx + '- в онлайне';
+      } else if(S.statReq && (now - S.statReq) <= 5000){
+        el.className = 'sterr';
+        el.textContent = 'Ошибка! Контроллер недоступен.';
+      } else {
+        el.className = 'stwarn';
+        el.textContent = '«' + nm + '»' + pfx + ' - был в онлайне ' + fmtAgo(S.lastRx);
+      }
+    }
   }
-
-  var age = now - S.lastRx;
-  if(S.lastRx && age < 60000){
-    el.className = 'stok';
-    el.textContent = '«' + nm + '»' + pfx + '- в онлайне';
-    return;
-  }
-
-  if(S.statReq && (now - S.statReq) <= 5000){
-    el.className = 'sterr';
-    el.textContent = 'Ошибка! Контроллер недоступен.';
-    return;
-  }
-
-  el.className = 'stwarn';
-  el.textContent = '«' + nm + '»' + pfx + ' - был в онлайне ' + fmtAgo(S.lastRx);
+  tlogGraphTick();   //графики: перерисовка при появлении секции + дозапрос истории
 }
+
+
+
+
+
 function subscribe(){
  // log('→ subscribe: S.pfx =', S.pfx, '| subscribed =', subscribed);
   if(!client) return;
@@ -2653,35 +2654,39 @@ document.getElementById('gDate').addEventListener('change',function(){
   tlogPickDay(this.value);
 });
 
-/* ---------- показ секции при подключении ---------- */
+/* ---------- такт графиков: показ секции, перерисовка и дозапрос ---------- */
+//вызывается из updDevStatus каждую секунду и на каждое входящее сообщение
 var tlogLastDev=null;
-var tlogChunkTryT={};                        //последняя попытка запроса истории по контроллерам
-(function(){
-  var old=updDevStatus;
-  window.updDevStatus=function(){
-    old();
-    var s=document.getElementById('graphSec');
-    if(s&&!s.classList.contains('hidden')){
-      var dev=tlogDevId();
-      if(tlogLastDev!==dev){                     //контроллер сменился — рисуем из его копилки
-        tlogLastDev=dev;
-        tlogShowLive();
-      }
-      else if(!tlogViewDay&&tlogRows.length===0){
-        tlogShowLive();                          //нарисовать из копилки
-        var t=Date.now();
-        //попытка не чаще раза в 30 секунд: пока контроллер передаёт историю,
-        //повторные запросы только генерируют «busy»
-        if(connected&&client&&tlogNeedChunk()&&(t-(tlogChunkTryT[dev]||0)>30000)){
-          tlogChunkTryT[dev]=t;
-          tlogRequestChunk();
-          log('→ обновление истории телеметрии');
-        }
-      }
+var tlogChunkTryT={};        //последняя попытка запроса истории по контроллерам
+var tlogSecWasHidden=true;   //секция была не видна на прошлом такте
+function tlogGraphTick(){
+  var s=document.getElementById('graphSec');
+  if(!s) return;
+  s.classList.toggle('hidden',!connected);      //секция графиков видима, пока есть связь
+  //видимость с учётом всех прячущих классов: и «hidden», и «viewoff» (уход в настройки)
+  var vis=connected&&(s.offsetParent!==null);
+  if(tlogSecWasHidden&&vis) tlogDrawAll();      //только что стала видимой — canvas был нулевого размера, перерисовать
+  tlogSecWasHidden=!vis;
+  if(!vis) return;                              //секция не видна — графики не трогаем
+  var dev=tlogDevId();
+  if(tlogLastDev!==dev){                        //контроллер сменился — рисуем из его копилки
+    tlogLastDev=dev;
+    tlogShowLive();
+    return;
+  }
+  if(!tlogViewDay&&tlogRows.length===0){
+    tlogShowLive();                             //нарисовать из копилки
+    var t=Date.now();
+    //попытка не чаще раза в 30 секунд: пока контроллер передаёт историю,
+    //повторные запросы только генерируют «busy»
+    if(connected&&client&&tlogNeedChunk()&&(t-(tlogChunkTryT[dev]||0)>30000)){
+      tlogChunkTryT[dev]=t;
+      tlogRequestChunk();
+      log('→ обновление истории телеметрии');
     }
-    if(s) s.classList.toggle('hidden',!connected);
-  };
-})();
+  }
+}
+
 
 document.getElementById('gDate').value=tlogDayStr(tlogNowTs());
 tlogMigrateStore();   //← добавить эту строку: перенос старой копилки в ключи контроллера
