@@ -11,11 +11,7 @@
 <link rel="icon" href="./favicon.ico" type="image/x-icon">
 <link rel="apple-touch-icon" href="./apple-touch-icon.png" sizes="180x180">
 
-
 <style>
-
-
-
 
 /*<script src="https://unpkg.com/mqtt@4.3.7/dist/mqtt.min.js"></script>*/
 
@@ -285,7 +281,7 @@ body.dark #devStatus.stwarn{background:#332a12;color:#ffd66b;border-color:#5c4c1
 body.dark #devStatus.sterr{background:#37181c;color:#ff9d93;border-color:#5f2727}
 
 /* ==========================================
-   12. МЕНЮ НАСТРОЕК (отдельная вкладка)
+   12. МЕНЮ НАСТРОЕК
    ========================================== */
 #settings{
   display:none;max-width:720px;margin:8px auto;
@@ -509,8 +505,6 @@ body.dark .gdate{background:#1a212b;color:#e4e9ef;border-color:#39434f}
   #gOut  { height: 100px; }
 }
 
-
-
 /* ==========================================
    14. СЛИЯНИЕ ВХОДОВ/ВЫХОДОВ В ОДИН БЛОК
    ========================================== */
@@ -539,6 +533,7 @@ main section.collapsed h2 .secArr{transform:rotate(-90deg)}
   color:#cfd8e3;background:rgba(30,58,95,.92)}
 main{padding-bottom:46px}
 #toast{width:max-content}
+
 </style>
 
 </head>
@@ -620,7 +615,7 @@ main{padding-bottom:46px}
 </main>
 
 <div id="toast"></div>
-<div id="pgfoot">Adlogic Control r.261225 ©Anode 2026 Riabosoft@mail.ru</div>
+<div id="pgfoot">Adlogic Control r.261226 ©Anode 2026 Riabosoft@mail.ru</div>
 
 <script>
 'use strict';
@@ -700,7 +695,7 @@ function getSet(){
   return {
     host: localStorage.getItem(LS+'host') || 'm9.wqtt.ru',
     port: localStorage.getItem(LS+'port') || '18527',
-    user: localStorage.getItem(LS+'user') || 'u_ALCuser',
+    user: localStorage.getItem(LS+'user') || '',
     pass: localStorage.getItem(LS+'pass') || '',
     prefix: (function(){ var v = localStorage.getItem(LS+'prefix'); return (v === null || v.trim() === '') ? 'ALC' : v.trim(); })()
   };
@@ -1102,9 +1097,22 @@ function handle(key,msg){
   if(lm=key.match(/^Out(\d+)$/))   tlogLiveOut(+lm[1],msg==='1'?1:0);
   if(key.indexOf('NmT')===0||key.indexOf('NmOut')===0) tlogOnNames();
 
-  if(key==='DevName'){
+    if(key==='DevName'){
     S.dev.name = msg;
     document.title = S.dev.name || S.pfx;
+    //старые ключи копилки могли писаться от имени контроллера — переносим на префикс
+    try{
+      var nmId='tlog_'+msg+'_';
+      for(var i=localStorage.length-1;i>=0;i--){
+        var kk=localStorage.key(i);
+        if(kk&&kk.indexOf(nmId)===0){
+          var nk='tlog_'+S.pfx+'_'+kk.slice(nmId.length);
+          if(nk===kk) continue;               //имя совпадает с префиксом — ключ и так правильный
+          if(!localStorage.getItem(nk)) localStorage.setItem(nk,localStorage.getItem(kk));
+          localStorage.removeItem(kk);
+        }
+      }
+    }catch(e){}
     saveCtrl();
     return;
   }
@@ -1937,9 +1945,10 @@ function tlogNowTs(){   // «локальное время в формате uni
   return Math.floor(Date.now()/1000)-new Date().getTimezoneOffset()*60;
 }
 
-//идентификатор контроллера для ключей хранилища
+//идентификатор контроллера для ключей хранилища — ТОЛЬКО префикс:
+//имя доезжает позже и может смениться, ключи от него зависеть не должны
 function tlogDevId(){
-  return (S.dev&&S.dev.name)||(S.pfx||'dev');
+  return S.pfx||'dev';
 }
 //ключ копилки дня: отдельный на каждый контроллер
 function tlogSKey(day){ return 'tlog_'+tlogDevId()+'_d_'+day; }
@@ -2418,23 +2427,6 @@ function tlogResetView(){            //сброс: весь диапазон б�
   tlogDrawAll();
 }
 
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
 //свайп-панорамирование и пинч-зум окна графика на тач-экранах
 //свайп/пинч (тач) + колесо мыши (зум) + перетаскивание (пан) на десктопе
 //свайп-панорамирование и пинч-зум окна графика на тач-экранах
@@ -2542,20 +2534,6 @@ tlogBindPan(document.getElementById('gTemp'));
 tlogBindPan(document.getElementById('gOut'));
 
 
-
-
-
-
-
-
-
-
-
-
-
-
-
-
 /* ---------- просмотр: «сейчас» и по датам ---------- */
 function tlogFillFromFile(txt){
   txt.split('\n').forEach(function(line){
@@ -2657,39 +2635,48 @@ document.getElementById('gDate').addEventListener('change',function(){
 /* ---------- такт графиков: показ секции, перерисовка и дозапрос ---------- */
 //вызывается из updDevStatus каждую секунду и на каждое входящее сообщение
 var tlogLastDev=null;
-var tlogChunkTryT={};        //последняя попытка запроса истории по контроллерам
-var tlogSecWasHidden=true;   //секция была не видна на прошлом такте
+var tlogChunkTryT={};         //последняя попытка дозапроса по контроллерам
+var tlogSecWasHidden=true;    //секция была не видна на прошлом такте
+var TLOG_STALE=1800;          //сек: хвост копилки старше этого — график устарел
+var TLOG_STALE_RETRY=300000;  //мс: повторный дозапрос не чаще раза в 5 минут
+
 function tlogGraphTick(){
   var s=document.getElementById('graphSec');
   if(!s) return;
   s.classList.toggle('hidden',!connected);      //секция графиков видима, пока есть связь
-  //видимость с учётом всех прячущих классов: и «hidden», и «viewoff» (уход в настройки)
   var vis=connected&&(s.offsetParent!==null);
-  if(tlogSecWasHidden&&vis) tlogDrawAll();      //только что стала видимой — canvas был нулевого размера, перерисовать
+  if(tlogSecWasHidden&&vis) tlogDrawAll();      //только что стала видимой — canvas был нулевого размера
   tlogSecWasHidden=!vis;
-  if(!vis) return;                              //секция не видна — графики не трогаем
+  if(!vis) return;
   var dev=tlogDevId();
   if(tlogLastDev!==dev){                        //контроллер сменился — рисуем из его копилки
     tlogLastDev=dev;
     tlogShowLive();
+  }
+  if(tlogViewDay) return;                       //просмотр дня по календарю — живые дозапросы не нужны
+  var t=Date.now();
+  if(tlogRows.length===0){
+    //в копилке за сутки ничего нет — полные сутки, попытка не чаще раза в 30 секунд
+    if(connected&&client&&(t-(tlogChunkTryT[dev]||0)>30000)){
+      tlogChunkTryT[dev]=t;
+      tlogLastChunkReq='1';
+      pub('Chunk','1');
+      log('→ копилка пуста — запрашиваю сутки целиком');
+    }
     return;
   }
-  if(!tlogViewDay&&tlogRows.length===0){
-    tlogShowLive();                             //нарисовать из копилки
-    var t=Date.now();
-    //попытка не чаще раза в 30 секунд: пока контроллер передаёт историю,
-    //повторные запросы только генерируют «busy»
-    if(connected&&client&&tlogNeedChunk()&&(t-(tlogChunkTryT[dev]||0)>30000)){
-      tlogChunkTryT[dev]=t;
-      tlogRequestChunk();
-      log('→ обновление истории телеметрии');
-    }
+  //данные есть: если хвост старше 30 минут — дозапрос только недостающего хвоста
+  var stale=tlogNowTs()-tlogRows[tlogRows.length-1].ts;
+  if(stale>TLOG_STALE&&(t-(tlogChunkTryT[dev]||0)>TLOG_STALE_RETRY)){
+    tlogChunkTryT[dev]=t;
+    tlogRequestChunk();
+    log('→ график отстаёт на '+Math.round(stale/60)+' мин — дозапрос хвоста');
   }
 }
 
 
 document.getElementById('gDate').value=tlogDayStr(tlogNowTs());
-tlogMigrateStore();   //← добавить эту строку: перенос старой копилки в ключи контроллера
+tlogMigrateStore();   //перенос старой копилки в ключи контроллера
 tlogStorePrune();     //чистка копилки истории по возрасту
 window.addEventListener('resize',tlogDrawAll);
 
