@@ -615,7 +615,7 @@ main{padding-bottom:46px}
 </main>
 
 <div id="toast"></div>
-<div id="pgfoot">Adlogic Control r.261225 ©Anode 2026 Riabosoft@mail.ru</div>
+<div id="pgfoot">Adlogic Control r.261226 ©Anode 2026 Riabosoft@mail.ru</div>
 
 <script>
 'use strict';
@@ -936,12 +936,7 @@ function updDevStatus(){
       }
     }
   }
-  tlogGraphTick();   //графики: перерисовка при появлении секции + дозапрос истории
 }
-
-
-
-
 
 function subscribe(){
  // log('→ subscribe: S.pfx =', S.pfx, '| subscribed =', subscribed);
@@ -2041,10 +2036,9 @@ function tlogParseLine(line){
   for(var i=5;i<p.length;i++){ var v=parseFloat(p[i]); t.push(isNaN(v)?null:v); }
   return {ts:ts,o:o,t:t};
 }
+
 function tlogRowsAdd(r){
   if(!r||!r.ts) return;
-  var n=tlogRows.length;
-  if(n&&tlogRows[n-1].ts>=r.ts) return;    //точка уже есть (или старше) — дубликат не пишем
   tlogRows.push(r);
   if(r.t.length>tlogNt) tlogNt=r.t.length;
   tlogRows.sort(function(a,b){ return a.ts-b.ts; });
@@ -2710,7 +2704,8 @@ window.addEventListener('resize',tlogDrawAll);
   }
   initCol();
 })();
-	
+
+
 </script>
 <script>window.onerror=function(m,u,l){alert('Ошибка: '+m+' строка '+l);};</script>
 </body>
