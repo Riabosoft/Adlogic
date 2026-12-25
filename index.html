@@ -615,7 +615,7 @@ main{padding-bottom:46px}
 </main>
 
 <div id="toast"></div>
-<div id="pgfoot">Adlogic Control r.261226 ©Anode 2026 Riabosoft@mail.ru</div>
+<div id="pgfoot">Adlogic Control r.261225 ©Anode 2026 Riabosoft@mail.ru</div>
 
 <script>
 'use strict';
@@ -2054,6 +2054,9 @@ function tlogRowsAdd(r){
 }
 
 function tlogParseChunk(msg){          //пачки от контроллера → график + копилка
+  //конец передачи по HTTP (в т.ч. «новых строк нет») — та же гигиена, что у MQTT-Chkend
+  if(/(^|\n)Chkend(\n|$)/.test(msg)){ tlogReqDay=null; tlogChunkMark(); }
+  if(msg.indexOf('busy')===0){ tlogReqDay=null; log('⟳ контроллер занят — повторю позже'); return; }
   var byDay={};
   msg.split('\n').forEach(function(line){
     line=line.trim(); if(!line) return;
@@ -2707,8 +2710,7 @@ window.addEventListener('resize',tlogDrawAll);
   }
   initCol();
 })();
-
-
+	
 </script>
 <script>window.onerror=function(m,u,l){alert('Ошибка: '+m+' строка '+l);};</script>
 </body>
