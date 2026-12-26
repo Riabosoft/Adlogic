@@ -936,7 +936,9 @@ function updDevStatus(){
       }
     }
   }
+  if(window.tlogGraphTick) tlogGraphTick();   //такт графиков: показ секции, перерисовка, дозапрос
 }
+
 
 function subscribe(){
  // log('→ subscribe: S.pfx =', S.pfx, '| subscribed =', subscribed);
